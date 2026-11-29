@@ -9403,18 +9403,20 @@ function startLaunchShow(doc) {
 }
 /** Draws the launch animation while `launching` (the page's launch state), when the setting is on. */
 /**
- * Whether the launch animation's page is still the one on screen: its part is there and shown, and Steam's route is
- * still this game's page (leaving the game mid-launch through Steam's menu goes Home without the page ending it).
+ * Whether the launch animation must go: Home is on screen (Game Glance's Home shown, or Steam's route is Home), as after
+ * leaving the game mid-launch through Steam's menu, which goes Home without the page ending it. Only Home counts:
+ * during a launch Steam's page and route are not reliably the game's own.
  */
-function launchPageShown(el, appId) {
+function launchLeftForHome(doc) {
     try {
-        if (!el?.isConnected || el.getClientRects().length === 0)
-            return false;
-        const path = String(el.ownerDocument?.defaultView?.location?.pathname ?? '');
-        return !path || new RegExp(`/app/${appId}(?:/|$)`).test(path);
+        const home = doc?.querySelector?.('.gh-root:not(.gh-bridge)');
+        if (home && home.getClientRects().length > 0 && doc.defaultView?.getComputedStyle(home).visibility !== 'hidden')
+            return true;
+        const path = String(doc?.defaultView?.location?.pathname ?? '');
+        return /\/(?:library\/)?home(?:\/|$)/.test(path);
     }
     catch {
-        return true;
+        return false;
     }
 }
 function useLaunchShow(ref, launching, enabled, appId) {
@@ -9428,12 +9430,15 @@ function useLaunchShow(ref, launching, enabled, appId) {
             show.current = null;
         }
     }, [launching, enabled]);
-    // While it shows: gone as soon as the page is no longer on screen (Home, another page, the game closed mid-launch).
+    // While it shows: gone as soon as Home is on screen (the game left mid-launch through Steam's menu).
     SP_REACT.useEffect(() => {
         if (!enabled || !launching)
             return undefined;
+        // Home must stay on screen a while (1.5 s): Home leaving after Y (still shown during Steam's switch) does not count.
+        let homeChecks = 0;
         const timer = setInterval(() => {
-            if (show.current && !launchPageShown(ref.current, appId)) {
+            homeChecks = launchLeftForHome(ref.current?.ownerDocument) ? homeChecks + 1 : 0;
+            if (show.current && homeChecks >= 6) {
                 show.current.end();
                 show.current = null;
             }
