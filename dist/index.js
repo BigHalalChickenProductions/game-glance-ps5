@@ -14953,6 +14953,10 @@ const GS_CSS = `
   padding: calc(72 * var(--u)) calc(56 * var(--u)) calc(160 * var(--u)); touch-action: pan-y; }
 .gs-up .gs-scroll { pointer-events: auto; }
 .gs-scroll::-webkit-scrollbar, .gs-track::-webkit-scrollbar, .gs-panel-scroll::-webkit-scrollbar { display: none; }
+.gs-host { display: block; }
+.gs-flow { --u: min(calc(100vw / 1280), calc(100vh / 800)); position: relative; color: #fff; margin-top: calc(24 * var(--u));
+  background: linear-gradient(180deg, rgba(4,6,10,0), rgba(4,6,10,.82) calc(160 * var(--u)), rgba(4,6,10,.94) calc(420 * var(--u)), rgba(4,6,10,.96)); }
+.gs-flow-body { padding: calc(90 * var(--u)) calc(56 * var(--u)) calc(160 * var(--u)); overflow: hidden; }
 .gs-close { position: absolute; top: calc(18 * var(--u)); right: calc(22 * var(--u)); z-index: 9200; width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: 999px; pointer-events: auto;
   display: flex; align-items: center; justify-content: center; font-size: calc(17 * var(--u)); color: #fff; background: rgba(12,16,22,.55); border: 1px solid rgba(255,255,255,.25); }
 .gs-compat { width: calc(300 * var(--u)); height: calc(150 * var(--u)); padding: calc(18 * var(--u)); display: flex; flex-direction: column; gap: calc(12 * var(--u)); }
@@ -15403,6 +15407,62 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
     const [raised, setRaised] = SP_REACT.useState(false);
     const scrollRef = SP_REACT.useRef(null);
     const panelScrollRef = SP_REACT.useRef(null);
+    // Game Glance PS5: the sheet lives in the page itself, where Steam's tabs were (just below the page: scrolling down,
+    // by touch or the D-pad, simply goes on into it). Without that spot it is an overlay raised over the page instead.
+    const [host, setHost] = SP_REACT.useState(null);
+    SP_REACT.useEffect(() => {
+        if (!enabled || !doc)
+            return undefined;
+        let made = null;
+        let tries = 0;
+        let timer = null;
+        const place = () => {
+            try {
+                if (made?.isConnected)
+                    return;
+                const tabs = pageTabsSection();
+                const anchor = tabs ? doc.querySelector(tabs.selector) : null;
+                if (anchor?.parentElement) {
+                    made = made ?? doc.createElement('div');
+                    made.className = 'gs-host';
+                    anchor.parentElement.insertBefore(made, anchor.nextSibling);
+                    setHost(made);
+                    return;
+                }
+            }
+            catch {
+                // the overlay below
+            }
+            if (++tries < 40)
+                timer = setTimeout(place, 150);
+        };
+        place();
+        // Steam may rebuild the page's lower part: the spot is found again.
+        const watch = setInterval(() => {
+            if (made && !made.isConnected) {
+                tries = 0;
+                place();
+            }
+        }, 1000);
+        return () => {
+            clearTimeout(timer);
+            clearInterval(watch);
+            made?.remove();
+            setHost(null);
+        };
+    }, [doc, enabled]);
+    const flow = !!host;
+    const flowRef = SP_REACT.useRef(false);
+    flowRef.current = flow;
+    /** The page's own scroller (the element that scrolls the game page). */
+    const pageScroller = SP_REACT.useCallback(() => {
+        for (let el = host ?? doc?.querySelector('.gg-hero'); el && el !== doc?.body; el = el.parentElement) {
+            const oy = doc?.defaultView?.getComputedStyle(el).overflowY;
+            if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight)
+                return el;
+        }
+        return null;
+    }, [doc, host]);
     // A full-screen panel over the sheet: { kind: 'media' | 'community' | 'achievements', index }.
     const [panel, setPanel] = SP_REACT.useState(null);
     const [focus, setFocus] = SP_REACT.useState({ row: 0, index: 0 });
@@ -15495,7 +15555,13 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
         const el = back.current;
         if (el?.isConnected)
             focusElement(el, 'the page');
-    }, []);
+        // In the page: back up to its top (where the controller is again).
+        if (flowRef.current) {
+            const box = pageScroller();
+            if (box)
+                box.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }, [pageScroller]);
     SP_REACT.useEffect(() => {
         const win = doc?.defaultView;
         if (!enabled || !win)
@@ -15665,7 +15731,7 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
     // Touch: a swipe up on the page raises the sheet (Steam's tabs are gone, so the page has nothing below); a swipe down
     // at the sheet's top lowers it. Taps work on every card (each picks and opens).
     SP_REACT.useEffect(() => {
-        if (!enabled || !doc)
+        if (!enabled || !doc || host)
             return undefined;
         let start = null;
         const inSheet = (t) => !!asElement(t)?.closest?.('.gs-root');
@@ -15723,23 +15789,63 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
             doc.removeEventListener('touchmove', onMove, true);
             doc.removeEventListener('touchend', onEnd, true);
         };
-    }, [doc, enabled, lower]);
+    }, [doc, enabled, lower, host]);
+    // In the page: scrolled back up (by touch) until the sheet is mostly gone, the controller is the page's again.
+    SP_REACT.useEffect(() => {
+        if (!enabled || !host)
+            return undefined;
+        const box = pageScroller();
+        if (!box)
+            return undefined;
+        // Only the player's own scrolling back up counts (not the page scrolling down into the sheet for the controller).
+        let last = box.scrollTop;
+        const onScroll = () => {
+            try {
+                const now = box.scrollTop;
+                const goingUp = now < last - 1;
+                last = now;
+                if (!live.current.raised || live.current.panel || !goingUp || Date.now() - steerAt.current < 900)
+                    return;
+                const top = host.getBoundingClientRect().top;
+                if (top > (doc.defaultView?.innerHeight ?? 800) * 0.75) {
+                    setRaised(false);
+                    const el = back.current;
+                    if (el?.isConnected)
+                        focusElement(el, 'the page');
+                }
+            }
+            catch {
+                // stays as it is
+            }
+        };
+        box.addEventListener('scroll', onScroll, { passive: true });
+        return () => box.removeEventListener('scroll', onScroll);
+    }, [enabled, host, pageScroller, doc]);
     // The selected row comes up near the top, its card into view along the row (both are real scrollers: touch drags them).
     const steered = SP_REACT.useRef(false);
+    const steerAt = SP_REACT.useRef(0);
     SP_REACT.useEffect(() => {
         const scroller = scrollRef.current;
         if (!raised) {
-            if (scroller)
+            if (scroller && !flow)
                 scroller.scrollTop = 0;
             steered.current = false;
             return;
         }
         try {
             const sec = rowRefs.current[rows[focus.row]?.id];
-            const smooth = steered.current ? 'smooth' : 'auto';
+            const vh = doc?.defaultView?.innerHeight ?? 800;
+            const smooth = steered.current || flow ? 'smooth' : 'auto';
             steered.current = true;
-            if (sec && scroller)
-                scroller.scrollTo({ top: Math.max(0, sec.offsetTop - (doc?.defaultView?.innerHeight ?? 800) * 0.09), behavior: smooth });
+            if (flow) {
+                // The page scrolls on into the sheet: the selected row near the screen's top.
+                steerAt.current = Date.now();
+                const box = pageScroller();
+                if (sec && box)
+                    box.scrollTo({ top: Math.max(0, box.scrollTop + sec.getBoundingClientRect().top - box.getBoundingClientRect().top - vh * 0.09), behavior: 'smooth' });
+            }
+            else if (sec && scroller)
+                scroller.scrollTo({ top: Math.max(0, sec.offsetTop - vh * 0.09), behavior: smooth });
             const track = sec?.querySelector('.gs-track');
             const card = track?.children?.[focus.index];
             if (track && card)
@@ -15842,10 +15948,7 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
                                                 SP_JSX.jsx("div", { className: "gs-achmeta", children: [a.done ? (a.at > 0 ? `Unlocked ${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(a.at * 1000))}` : 'Unlocked') : 'Locked', a.pct !== null ? `${a.pct.toFixed(1)}% of players` : null].filter(Boolean).join('  ·  ') })] })] }, a.id || i)) }) }),
                 SP_JSX.jsx("div", { className: "gs-view-count", children: panel.kind === 'community' ? `${list.length ? panel.index + 1 : 0}` : `${list.length ? panel.index + 1 : 0} / ${list.length}` })] });
     };
-    return SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${raised ? ' gs-up' : ''}`, "aria-hidden": !raised, children: [
-            SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (raised ? '\n' + sheetPageCss() : '') }),
-            SP_JSX.jsx("div", { className: "gs-dim" }),
-            SP_JSX.jsx("div", { className: "gs-slide", children: SP_JSX.jsx("div", { className: "gs-scroll", ref: scrollRef, children: rows.map(({ id }, r) => {
+    const content = rows.map(({ id }, r) => {
                     if (id === 'media')
                         return section(id, 'Trailers & screenshots', track(r, media.map((m, i) => SP_JSX.jsxs(SheetItem, { selected: isSel(r, i), className: "gs-card gs-media", style: { backgroundImage: (m.thumbs ?? [m.thumb]).filter(Boolean).map((u) => `url("${u}")`).join(', ') || undefined }, onPick: pick(r, i), children: [m.kind === 'video' && isSel(r, i) && (m.dash || m.src) && SP_JSX.jsx(SheetVideo, { item: m, muted: true, height: 480 }), m.kind === 'video' && SP_JSX.jsx("div", { className: "gs-play-badge", children: "▶" })] }, i)), 400));
                     if (id === 'stuff')
@@ -15873,10 +15976,17 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
                     if (id === 'compat')
                         return section(id, 'Length & compatibility', track(r, compatCards(r)));
                     return null;
-                }) }) }),
-            raised && !panel && SP_JSX.jsx("div", { className: "gs-close", onClick: lower, children: "\u2715" }),
-            panelView()
-        ] }), doc.body);
+                });
+    const overlayUp = raised && !flow;
+    return SP_JSX.jsxs(SP_JSX.Fragment, { children: [
+            SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${overlayUp ? ' gs-up' : ''}`, "aria-hidden": !overlayUp && !panel, children: [
+                    SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (overlayUp ? '\n' + sheetPageCss() : '') }),
+                    !flow && SP_JSX.jsx("div", { className: "gs-dim" }),
+                    !flow && SP_JSX.jsx("div", { className: "gs-slide", children: SP_JSX.jsx("div", { className: "gs-scroll", ref: scrollRef, children: content }) }),
+                    overlayUp && !panel && SP_JSX.jsx("div", { className: "gs-close", onClick: lower, children: "\u2715" }),
+                    panelView()] }), doc.body),
+            flow && SP_REACTDOM.createPortal(SP_JSX.jsx("div", { className: `gs-flow${raised ? ' gs-active' : ''}`, children: SP_JSX.jsx("div", { className: "gs-flow-body", children: content }) }), host)
+        ] });
 }
 function Hero({ overview, details, restyle, clean }) {
     // Until Steam has loaded the game's details, the achievement counts Spotlight Home already knows (home/detailsMemo), so the
