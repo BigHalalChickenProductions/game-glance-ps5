@@ -14775,14 +14775,17 @@ function parseSheetStore(d) {
     const media = [];
     for (const m of Array.isArray(d?.movies) ? d.movies : []) {
         const src = sheetUrl(m?.mp4?.max) ?? sheetUrl(m?.mp4?.['480']) ?? sheetUrl(m?.webm?.max) ?? sheetUrl(m?.webm?.['480']);
-        const thumb = sheetUrl(m?.thumbnail);
-        if (thumb || src)
-            media.push({ kind: 'video', thumb, src, full: thumb });
+        const dash = sheetUrl(m?.dash_h264);
+        const small = sheetUrl(m?.thumbnail);
+        // Steam's bigger trailer still where it has one (the listed one is 293x165), the listed one under it.
+        const big = small ? small.replace(/movie\.\d+x\d+\.jpg/, 'movie_600x337.jpg') : null;
+        if (small || src || dash)
+            media.push({ kind: 'video', thumb: big ?? small, thumbs: [big, small].filter((u, k, a) => u && a.indexOf(u) === k), src, dash, full: big ?? small });
     }
     for (const s of Array.isArray(d?.screenshots) ? d.screenshots : []) {
         const thumb = sheetUrl(s?.path_thumbnail);
         if (thumb)
-            media.push({ kind: 'image', thumb, full: sheetUrl(s?.path_full) ?? thumb, src: null });
+            media.push({ kind: 'image', thumb, thumbs: [thumb], full: sheetUrl(s?.path_full) ?? thumb, src: null, dash: null });
     }
     const date = d?.release_date?.date;
     return {
@@ -14937,7 +14940,31 @@ const GS_CSS = `
 .gs-facts dt { color: rgba(255,255,255,.55); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: calc(12 * var(--u)); align-self: center; }
 .gs-facts dd { margin: 0; }
 .gs-view { position: fixed; inset: 0; z-index: 9100; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; pointer-events: auto; }
-.gs-view img, .gs-view video { max-width: 92vw; max-height: 84vh; border-radius: calc(10 * var(--u)); box-shadow: 0 calc(20 * var(--u)) calc(60 * var(--u)) rgba(0,0,0,.6); }
+.gs-view-media { width: 92vw; height: 84vh; object-fit: contain; border-radius: calc(10 * var(--u)); background: #000; }
+img.gs-view-media { width: auto; height: auto; max-width: 92vw; max-height: 84vh; background: none; box-shadow: 0 calc(20 * var(--u)) calc(60 * var(--u)) rgba(0,0,0,.6); }
+.gs-panel { position: fixed; inset: 0; z-index: 9100; background: rgba(4,6,10,.95); pointer-events: auto; overflow: hidden; }
+.gs-panel-head { position: absolute; left: calc(56 * var(--u)); top: calc(28 * var(--u)); z-index: 2; font-size: calc(15 * var(--u)); font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.75); }
+.gs-panel::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(76 * var(--u)); z-index: 1; background: linear-gradient(rgba(4,6,10,1) 60%, rgba(4,6,10,0)); }
+.gs-panel-scroll { padding: calc(84 * var(--u)) calc(56 * var(--u)) calc(90 * var(--u)); transition: transform 240ms cubic-bezier(.2,.8,.2,1); }
+.gs-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(16 * var(--u)); }
+.gs-grid .gs-com { width: auto; height: calc(180 * var(--u)); }
+.gs-achlist { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(12 * var(--u)); }
+.gs-achrow { display: flex; gap: calc(14 * var(--u)); align-items: center; padding: calc(12 * var(--u)); min-height: calc(84 * var(--u)); }
+.gs-achrow.gs-focus { transform: scale(1.02); }
+.gs-achimg { flex: 0 0 auto; width: calc(60 * var(--u)); height: calc(60 * var(--u)); border-radius: calc(8 * var(--u)); background-size: cover; background-position: center; background-color: rgba(255,255,255,.08); }
+.gs-ach-locked .gs-achimg { filter: grayscale(1) brightness(.55); }
+.gs-ach-locked .gs-achname { color: rgba(255,255,255,.7); }
+.gs-achtext { min-width: 0; display: flex; flex-direction: column; gap: calc(3 * var(--u)); }
+.gs-achname { font-size: calc(15 * var(--u)); font-weight: 700; }
+.gs-achdesc { font-size: calc(13 * var(--u)); color: rgba(255,255,255,.72); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.gs-achmeta { font-size: calc(12 * var(--u)); color: rgba(255,255,255,.5); }
+.gs-empty { font-size: calc(15 * var(--u)); color: rgba(255,255,255,.6); padding: calc(20 * var(--u)) 0; }
+.gs-viewall { display: flex; align-items: center; justify-content: center; }
+.gs-viewall-grid { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; opacity: .35; }
+.gs-viewall-grid > div { background-size: cover; background-position: center; }
+.gs-viewall-label { position: relative; font-size: calc(18 * var(--u)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: calc(10 * var(--u)) calc(20 * var(--u)); border-radius: 999px; background: rgba(12,16,22,.6); border: 1px solid rgba(255,255,255,.3); }
+.gs-more-hint { position: absolute; right: calc(16 * var(--u)); top: calc(48 * var(--u)); font-size: calc(11 * var(--u)); letter-spacing: .14em; color: rgba(255,255,255,.5); opacity: 0; transition: opacity 180ms; }
+.gs-ach.gs-focus .gs-more-hint { opacity: 1; }
 .gs-view-count { position: absolute; bottom: calc(24 * var(--u)); left: 0; right: 0; text-align: center; font-size: calc(13 * var(--u)); letter-spacing: .2em; color: rgba(255,255,255,.7); }
 `;
 /** What hides on the page while the sheet is up (the same parts as under the launch screen: everything with text). */
@@ -14955,46 +14982,323 @@ function sheetTabsOffCss() {
     const tabs = pageTabsSection();
     return tabs ? `${tabs.selector} { display: none !important; }` : '';
 }
+// ---- Game Glance PS5: Steam's store trailers (DASH) -----------------------------------------------------------------
+/**
+ * Steam's store trailers come only as DASH (and HLS) playlists now: fixed-length fMP4 chunks for video and audio
+ * (SegmentTemplate, $RepresentationID$ and $Number%05d$). A plain <video> cannot play them, so they are fed to it
+ * through Media Source Extensions here. One video quality near `height`, plus the audio unless `muted`.
+ */
+function isoSeconds(text) {
+    const m = /^P(?:(\d+(?:\.\d+)?)D)?T?(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(String(text ?? '').trim());
+    if (!m)
+        return 0;
+    return (Number(m[1] ?? 0) * 86400) + (Number(m[2] ?? 0) * 3600) + (Number(m[3] ?? 0) * 60) + Number(m[4] ?? 0);
+}
+function parseDash(xml, mpdUrl, view, height) {
+    const doc = new view.DOMParser().parseFromString(xml, 'application/xml');
+    const mpd = doc.querySelector('MPD');
+    const total = isoSeconds(mpd?.getAttribute('mediaPresentationDuration'));
+    const reps = (type) => [...doc.querySelectorAll('AdaptationSet')]
+        .filter((set) => (set.getAttribute('contentType') ?? set.getAttribute('mimeType') ?? '').startsWith(type))
+        .flatMap((set) => [...set.querySelectorAll('Representation')].map((rep) => ({ set, rep })));
+    const track = ({ set, rep }) => {
+        const tpl = rep.querySelector('SegmentTemplate') ?? set.querySelector('SegmentTemplate');
+        if (!tpl)
+            return null;
+        const id = rep.getAttribute('id') ?? '';
+        const timescale = Number(tpl.getAttribute('timescale') ?? 1) || 1;
+        const seg = (Number(tpl.getAttribute('duration') ?? 0) || 0) / timescale;
+        const start = Number(tpl.getAttribute('startNumber') ?? 1) || 1;
+        const fill = (pattern, n) => pattern.replace(/\$RepresentationID\$/g, id).replace(/\$Number(?:%0(\d+)d)?\$/g, (_, w) => String(n).padStart(Number(w ?? 0), '0'));
+        const count = seg > 0 && total > 0 ? Math.ceil(total / seg - 1e-6) : 0;
+        if (!count)
+            return null;
+        const abs = (p) => new URL(p, mpdUrl).toString();
+        return {
+            mime: `${rep.getAttribute('mimeType') ?? set.getAttribute('mimeType')}; codecs="${rep.getAttribute('codecs') ?? set.getAttribute('codecs')}"`,
+            init: abs(fill(tpl.getAttribute('initialization') ?? '', start)),
+            segments: Array.from({ length: count }, (_, i) => abs(fill(tpl.getAttribute('media') ?? '', start + i))),
+            height: Number(rep.getAttribute('height') ?? 0) || 0,
+        };
+    };
+    const videos = reps('video').map(track).filter(Boolean);
+    // The quality nearest the wanted height, not above it when one fits.
+    const video = videos.filter((v) => v.height <= height).sort((a, b) => b.height - a.height)[0] ?? videos.sort((a, b) => a.height - b.height)[0] ?? null;
+    const audio = reps('audio').map(track).filter(Boolean)[0] ?? null;
+    return { video, audio, total };
+}
+async function fetchBytes(url) {
+    try {
+        const r = await fetch(url);
+        if (r.ok)
+            return await r.arrayBuffer();
+    }
+    catch {
+        // the CDN refused a plain request: Decky's fetch below
+    }
+    const r = await fetchNoCors(url);
+    if (r.status !== 200)
+        throw new Error(`${url}: ${r.status}`);
+    return await r.arrayBuffer();
+}
+async function fetchText(url) {
+    try {
+        const r = await fetch(url);
+        if (r.ok)
+            return await r.text();
+    }
+    catch {
+        // Decky's fetch below
+    }
+    const r = await fetchNoCors(url);
+    if (r.status !== 200)
+        throw new Error(`${url}: ${r.status}`);
+    return await r.text();
+}
+/** Plays the DASH trailer `mpdUrl` in `video`; returns the stop. Never throws (a failure leaves the poster). */
+function playDash(video, mpdUrl, { height = 720, muted = false } = {}) {
+    let stopped = false;
+    let objectUrl = null;
+    const view = video.ownerDocument?.defaultView;
+    const MS = view?.MediaSource ?? globalThis.MediaSource;
+    const stop = () => {
+        stopped = true;
+        try {
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+        }
+        catch {
+            // gone already
+        }
+        if (objectUrl)
+            (view?.URL ?? URL).revokeObjectURL(objectUrl);
+    };
+    if (!MS || !view)
+        return stop;
+    (async () => {
+        try {
+            const plan = parseDash(await fetchText(mpdUrl), mpdUrl, view, height);
+            if (stopped || !plan.video)
+                return;
+            const tracks = [plan.video, ...(muted || !plan.audio ? [] : [plan.audio])].filter((t) => MS.isTypeSupported(t.mime));
+            if (!tracks.length)
+                return;
+            const source = new MS();
+            objectUrl = (view.URL ?? URL).createObjectURL(source);
+            video.muted = muted;
+            video.src = objectUrl;
+            await new Promise((resolve) => source.addEventListener('sourceopen', resolve, { once: true }));
+            if (stopped)
+                return;
+            if (plan.total > 0)
+                source.duration = plan.total;
+            const append = (buffer, bytes) => new Promise((resolve, reject) => {
+                buffer.addEventListener('updateend', resolve, { once: true });
+                buffer.addEventListener('error', reject, { once: true });
+                buffer.appendBuffer(bytes);
+            });
+            const feed = async (t) => {
+                const buffer = source.addSourceBuffer(t.mime);
+                await append(buffer, await fetchBytes(t.init));
+                for (const url of t.segments) {
+                    if (stopped)
+                        return;
+                    // Not too far ahead of what plays (the whole trailer would be tens of megabytes).
+                    while (!stopped && buffer.buffered.length && buffer.buffered.end(buffer.buffered.length - 1) - video.currentTime > 24)
+                        await new Promise((r) => setTimeout(r, 500));
+                    if (stopped)
+                        return;
+                    await append(buffer, await fetchBytes(url));
+                }
+            };
+            const fed = Promise.all(tracks.map(feed));
+            // Sound may not be allowed to start by itself: then it starts muted rather than not at all.
+            video.play().catch(() => {
+                video.muted = true;
+                video.play().catch(() => undefined);
+            });
+            await fed;
+            if (!stopped && source.readyState === 'open')
+                source.endOfStream();
+        }
+        catch (error) {
+            if (!stopped)
+                console.warn(`${LOG_PREFIX} trailer failed`, error);
+        }
+    })();
+    return stop;
+}
+/** A store trailer: DASH through playDash, or a plain file when Steam still lists one. Loops. */
+function SheetVideo({ item, muted, height, className }) {
+    const ref = SP_REACT.useRef(null);
+    SP_REACT.useEffect(() => {
+        const video = ref.current;
+        if (!video)
+            return undefined;
+        if (item.src) {
+            video.src = item.src;
+            video.play?.().catch(() => undefined);
+            return () => {
+                video.pause();
+                video.removeAttribute('src');
+            };
+        }
+        if (!item.dash)
+            return undefined;
+        return playDash(video, item.dash, { height, muted });
+    }, [item.src, item.dash, muted, height]);
+    return SP_JSX.jsx("video", { ref: ref, className: className, muted: muted, autoPlay: true, playsInline: true, poster: item.thumb ?? undefined, onEnded: (e) => {
+            try {
+                e.currentTarget.currentTime = 0;
+                e.currentTarget.play();
+            }
+            catch {
+                // stays on its last frame
+            }
+        } });
+}
 function SheetItem({ selected, className, onPick, children, style }) {
     return SP_JSX.jsx("div", { className: `${className}${selected ? ' gs-focus' : ''}`, style: style, onClick: onPick, children: children });
 }
-/** Steam's A (gamepad button 1). */
+/** Steam's A and B (gamepad buttons 1 and 2). */
 const GS_OK = 1;
+const GS_BACK = 2;
+/** The full lists' columns. */
+const GS_COLS = { community: 4, achievements: 2 };
+function achievementLike(x) {
+    return x && typeof x === 'object' && (typeof x.strName === 'string' || typeof x.strID === 'string');
+}
+function normalAchievement(x) {
+    const pct = Number(x.flAchieved ?? x.flGlobalAchieved);
+    return {
+        id: String(x.strID ?? x.strName ?? ''),
+        name: typeof x.strName === 'string' ? x.strName : String(x.strID ?? ''),
+        desc: typeof x.strDescription === 'string' ? x.strDescription : '',
+        img: typeof x.strImage === 'string' && x.strImage ? x.strImage : null,
+        done: x.bAchieved === true || Number(x.rtUnlocked) > 0,
+        at: Number(x.rtUnlocked) || 0,
+        pct: Number.isFinite(pct) ? pct : null,
+    };
+}
+/** Every achievement-shaped list inside Steam's answer, merged (achieved, then the rest). */
+function collectAchievements(root) {
+    const seen = new Map();
+    const walk = (v, depth) => {
+        if (!v || typeof v !== 'object' || depth > 5)
+            return;
+        if (Array.isArray(v)) {
+            if (v.some(achievementLike)) {
+                for (const x of v)
+                    if (achievementLike(x)) {
+                        const a = normalAchievement(x);
+                        const had = seen.get(a.id);
+                        if (!had || (!had.done && a.done))
+                            seen.set(a.id, { ...had, ...a, img: a.img ?? had?.img ?? null });
+                    }
+                return;
+            }
+            v.forEach((x) => walk(x, depth + 1));
+            return;
+        }
+        for (const k of Object.keys(v))
+            walk(v[k], depth + 1);
+    };
+    walk(root, 0);
+    return [...seen.values()].sort((a, b) => (a.done === b.done ? b.at - a.at : a.done ? -1 : 1));
+}
+/** The game's achievements: Steam's own full list when the client gives it, else what its details hold. */
+async function loadAchievements(appId, details) {
+    try {
+        const apps = globalThis.SteamClient?.Apps;
+        if (typeof apps?.GetMyAchievementsForApp === 'function') {
+            const res = await apps.GetMyAchievementsForApp(String(appId));
+            const list = collectAchievements(typeof res === 'string' ? JSON.parse(res) : res);
+            if (list.length)
+                return list;
+        }
+    }
+    catch {
+        // the details below
+    }
+    return collectAchievements(details?.achievements ?? null);
+}
+async function loadMoreCommunity(appId, pages) {
+    const out = [];
+    for (const page of pages) {
+        try {
+            const q = `userreviewsoffset=0&p=${page}&workshopitemspage=${page}&readytouseitemspage=${page}&mtxitemspage=${page}&itemspage=${page}&screenshotspage=${page}&videospage=${page}&artpage=${page}&allguidepage=${page}&webguidepage=${page}&integeratedguidepage=${page}&discussionspage=${page}&numperpage=12&browsefilter=trend&l=english&appHubSubSection=1&filterLanguage=default&searchText=&maxInappropriateScore=50`;
+            const r = await fetchNoCors(`https://steamcommunity.com/app/${appId}/homecontent/?${q}`);
+            if (r.status === 200)
+                out.push(...parseCommunity(await r.text()));
+        }
+        catch {
+            // fewer items
+        }
+    }
+    return out;
+}
 function GameSheet({ doc, game, overview, details, description, locale }) {
     const { gameSheet } = useSettings();
     const enabled = gameSheet !== false && !!doc;
     const data = useSheetData(game.appId, game.isShortcut, enabled);
     const [raised, setRaised] = SP_REACT.useState(false);
-    const [view, setView] = SP_REACT.useState(null);
+    // A full-screen panel over the sheet: { kind: 'media' | 'community' | 'achievements', index }.
+    const [panel, setPanel] = SP_REACT.useState(null);
     const [focus, setFocus] = SP_REACT.useState({ row: 0, index: 0 });
     const [scrollY, setScrollY] = SP_REACT.useState(0);
+    const [panelY, setPanelY] = SP_REACT.useState(0);
+    const [moreCommunity, setMoreCommunity] = SP_REACT.useState([]);
+    const [achList, setAchList] = SP_REACT.useState(null);
     const back = SP_REACT.useRef(null);
     const rowRefs = SP_REACT.useRef({});
+    const panelSel = SP_REACT.useRef(null);
     const remembered = SP_REACT.useRef({});
     const media = data?.store?.media ?? [];
     const community = data?.community ?? [];
+    const allCommunity = SP_REACT.useMemo(() => {
+        const seen = new Set();
+        return [...community, ...moreCommunity].filter((c) => (seen.has(c.img) ? false : (seen.add(c.img), true)));
+    }, [community, moreCommunity]);
     const icons = SP_REACT.useMemo(() => sheetAchievementIcons(details), [details]);
     const ach = game.achievements;
-    // The rows and how many cards each has (the sheet's own controller map: Steam's focus never enters it).
     const rows = [];
     if (media.length)
         rows.push({ id: 'media', count: media.length });
     rows.push({ id: 'stuff', count: ach ? 3 : 2 });
     if (community.length)
-        rows.push({ id: 'community', count: community.length });
+        rows.push({ id: 'community', count: community.length + 1 });
     rows.push({ id: 'info', count: 1 });
+    const panelCount = (p) => (!p ? 0 : p.kind === 'media' ? media.length : p.kind === 'community' ? allCommunity.length : achList?.length ?? 0);
+    const openCommunity = (i) => {
+        const c = allCommunity[i];
+        if (c?.url)
+            DFL.Navigation.NavigateToExternalWeb(c.url);
+    };
     const activate = (row, index) => {
         const id = rows[row]?.id;
         if (id === 'media')
-            setView(index);
-        else if (id === 'community' && community[index]?.url)
-            DFL.Navigation.NavigateToExternalWeb(community[index].url);
+            setPanel({ kind: 'media', index });
+        else if (id === 'community') {
+            if (index >= community.length) {
+                setPanel({ kind: 'community', index: 0 });
+                if (!moreCommunity.length)
+                    loadMoreCommunity(game.appId, [2, 3]).then(setMoreCommunity);
+            }
+            else
+                openCommunity(index);
+        }
+        else if (id === 'stuff' && index === 2 && ach) {
+            setPanel({ kind: 'achievements', index: 0 });
+            if (achList === null)
+                loadAchievements(game.appId, details).then(setAchList);
+        }
     };
     const live = SP_REACT.useRef(null);
-    live.current = { raised, view, focus, rows, activate, mediaCount: media.length };
+    live.current = { raised, panel, focus, rows, activate, panelCount: panelCount(panel), openCommunity };
     const lower = SP_REACT.useCallback(() => {
         setRaised(false);
-        setView(null);
+        setPanel(null);
         const el = back.current;
         if (el?.isConnected)
             focusElement(el, 'the page');
@@ -15008,6 +15312,7 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
             e.stopImmediatePropagation();
         };
         let okAt = 0;
+        let backAt = 0;
         const move = (row, index) => {
             const now = live.current;
             const r = Math.min(Math.max(0, row), now.rows.length - 1);
@@ -15019,17 +15324,36 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
             setFocus({ row: r, index: i });
             playNavSound('BasicNav');
         };
+        const movePanel = (delta) => {
+            const now = live.current;
+            const count = now.panelCount;
+            if (!now.panel || count === 0)
+                return;
+            const next = Math.min(Math.max(0, now.panel.index + delta), count - 1);
+            if (next !== now.panel.index) {
+                setPanel({ ...now.panel, index: next });
+                playNavSound('BasicNav');
+            }
+        };
         const onButton = (e) => {
             try {
                 const button = Number(e.detail?.button);
                 const now = live.current;
-                if (now.view !== null) {
-                    // The viewer: Left/Right step, A or B closes; nothing reaches the page.
+                if (now.panel) {
                     consume(e);
-                    if (button === LEFT || button === RIGHT)
-                        setView((v) => (v === null ? v : Math.min(Math.max(0, v + (button === RIGHT ? 1 : -1)), Math.max(0, now.mediaCount - 1))));
-                    else if (button === GS_OK)
-                        setView(null);
+                    const cols = GS_COLS[now.panel.kind] ?? 1;
+                    if (button === GS_BACK) {
+                        backAt = Date.now();
+                        setPanel(null);
+                    }
+                    else if (button === LEFT || button === RIGHT)
+                        movePanel(button === RIGHT ? 1 : -1);
+                    else if ((button === DPAD_UP || button === DPAD_DOWN) && cols > 1)
+                        movePanel(button === DPAD_DOWN ? cols : -cols);
+                    else if (button === GS_OK && now.panel.kind === 'community') {
+                        okAt = Date.now();
+                        now.openCommunity(now.panel.index);
+                    }
                     return;
                 }
                 if (!now.raised) {
@@ -15059,7 +15383,6 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                     playNavSound('BasicNav');
                     return;
                 }
-                // Raised: every button is the sheet's (Steam's focus stays where it was, under the sheet).
                 const { row, index } = now.focus;
                 if (button === DPAD_UP) {
                     consume(e);
@@ -15081,8 +15404,12 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                     okAt = Date.now();
                     now.activate(row, index);
                 }
-                else if (button !== 2) {
-                    // Shoulders, triggers, X, Y and the rest do nothing while the sheet is up (B is handled below).
+                else if (button === GS_BACK) {
+                    consume(e);
+                    backAt = Date.now();
+                    lower();
+                }
+                else {
                     consume(e);
                 }
             }
@@ -15090,25 +15417,31 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                 console.warn(`${LOG_PREFIX} game sheet: navigation failed`, error);
             }
         };
-        // A arrives as its own event too: under the sheet it must not press what Steam's focus is on.
+        // A and B can also arrive as their own events: under the sheet they must not reach the page.
         const onOk = (e) => {
             const now = live.current;
-            if (!now.raised && now.view === null)
+            if (!now.raised && !now.panel)
                 return;
             consume(e);
             if (Date.now() - okAt < 150)
                 return;
             okAt = Date.now();
-            if (now.view !== null)
-                setView(null);
-            else
+            if (now.panel?.kind === 'community')
+                now.openCommunity(now.panel.index);
+            else if (!now.panel)
                 now.activate(now.focus.row, now.focus.index);
         };
         const onCancel = (e) => {
             const now = live.current;
-            if (now.view !== null) {
+            // The same B as the button event just handled: one press, one step back.
+            if (Date.now() - backAt < 150) {
+                if (now.raised || now.panel)
+                    consume(e);
+                return;
+            }
+            if (now.panel) {
                 consume(e);
-                setView(null);
+                setPanel(null);
             }
             else if (now.raised) {
                 consume(e);
@@ -15124,7 +15457,6 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
             win.removeEventListener('vgp_oncancel', onCancel, true);
         };
     }, [doc, enabled, lower]);
-    // The selected row comes up near the top of the screen.
     SP_REACT.useEffect(() => {
         if (!raised)
             return;
@@ -15138,6 +15470,19 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [raised, focus.row]);
+    // A list panel keeps its selected item in view.
+    SP_REACT.useEffect(() => {
+        if (!panel || panel.kind === 'media')
+            return;
+        const el = panelSel.current;
+        const vh = doc?.defaultView?.innerHeight ?? 800;
+        if (el)
+            setPanelY(Math.max(0, el.offsetTop - vh * 0.3));
+    }, [panel, doc, achList, allCommunity.length]);
+    SP_REACT.useEffect(() => {
+        if (!panel)
+            setPanelY(0);
+    }, [panel?.kind]);
     const trackX = (row, count, itemW) => {
         const at = focus.row === row ? focus.index : remembered.current[row] ?? 0;
         const vw = doc?.defaultView?.innerWidth ?? 1280;
@@ -15151,7 +15496,7 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
     };
     if (!enabled)
         return null;
-    const isSel = (r, i) => raised && focus.row === r && focus.index === i;
+    const isSel = (r, i) => raised && !panel && focus.row === r && focus.index === i;
     const pick = (r, i) => () => {
         setFocus({ row: r, index: i });
         activate(r, i);
@@ -15169,13 +15514,39 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
     ].filter(Boolean);
     const section = (id, title, body) => SP_JSX.jsxs("div", { className: "gs-section", ref: (el) => { rowRefs.current[id] = el; }, children: [SP_JSX.jsx("div", { className: "gs-head", children: title }), body] }, id);
     const track = (r, items, itemW) => SP_JSX.jsx("div", { className: "gs-row", children: SP_JSX.jsx("div", { className: "gs-track", style: { transform: `translateX(${-trackX(r, items.length, itemW)}px)` }, children: items }) });
-    const viewItem = view !== null ? media[view] : null;
+    const communityCard = (c, selected, onPick, key, ref) => SP_JSX.jsx("div", { ref: ref, className: `gs-card gs-com${selected ? ' gs-focus' : ''}`, style: { backgroundImage: `url("${c.img}")` }, onClick: onPick, children: (c.title || c.author || c.type) && SP_JSX.jsxs("div", { className: "gs-com-text", children: [SP_JSX.jsx("div", { className: "gs-com-title", children: c.title || c.type }), c.author && SP_JSX.jsx("div", { className: "gs-com-by", children: c.author })] }) }, key);
+    const panelView = () => {
+        if (!panel)
+            return null;
+        if (panel.kind === 'media') {
+            const item = media[panel.index];
+            if (!item)
+                return null;
+            return SP_JSX.jsxs("div", { className: "gs-view", onClick: () => setPanel(null), children: [item.kind === 'video' && (item.dash || item.src)
+                        ? SP_JSX.jsx(SheetVideo, { item: item, muted: false, height: 1080, className: "gs-view-media" }, `v${panel.index}`)
+                        : SP_JSX.jsx("img", { className: "gs-view-media", src: item.full ?? item.thumb, alt: "" }, `i${panel.index}`),
+                    SP_JSX.jsx("div", { className: "gs-view-count", children: `${panel.index + 1} / ${media.length}  ·  ◀ ▶  ·  B` })] });
+        }
+        const list = panel.kind === 'community' ? allCommunity : achList ?? [];
+        const title = panel.kind === 'community' ? 'Community' : `${tr('achievements')}${ach ? `  ${ach.achieved} / ${ach.total}` : ''}`;
+        return SP_JSX.jsxs("div", { className: "gs-panel", children: [
+                SP_JSX.jsx("div", { className: "gs-panel-head", children: title }),
+                SP_JSX.jsx("div", { className: "gs-panel-scroll", style: { transform: `translateY(${-panelY}px)` }, children: panel.kind === 'community'
+                        ? SP_JSX.jsx("div", { className: "gs-grid", children: list.map((c, i) => communityCard(c, i === panel.index, () => { setPanel({ kind: 'community', index: i }); openCommunity(i); }, i, i === panel.index ? panelSel : undefined)) })
+                        : achList === null
+                            ? SP_JSX.jsx("div", { className: "gs-empty", children: "Loading…" })
+                            : SP_JSX.jsx("div", { className: "gs-achlist", children: list.map((a, i) => SP_JSX.jsxs("div", { ref: i === panel.index ? panelSel : undefined, className: `gs-card gs-achrow${a.done ? '' : ' gs-ach-locked'}${i === panel.index ? ' gs-focus' : ''}`, onClick: () => setPanel({ kind: 'achievements', index: i }), children: [
+                                        SP_JSX.jsx("div", { className: "gs-achimg", style: a.img ? { backgroundImage: `url("${a.img}")` } : undefined }),
+                                        SP_JSX.jsxs("div", { className: "gs-achtext", children: [SP_JSX.jsx("div", { className: "gs-achname", children: a.name }), a.desc && SP_JSX.jsx("div", { className: "gs-achdesc", children: a.desc }),
+                                                SP_JSX.jsx("div", { className: "gs-achmeta", children: [a.done ? (a.at > 0 ? `Unlocked ${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(a.at * 1000))}` : 'Unlocked') : 'Locked', a.pct !== null ? `${a.pct.toFixed(1)}% of players` : null].filter(Boolean).join('  ·  ') })] })] }, a.id || i)) }) }),
+                SP_JSX.jsx("div", { className: "gs-view-count", children: `${list.length ? panel.index + 1 : 0} / ${list.length}  ·  B` })] });
+    };
     return SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${raised ? ' gs-up' : ''}`, "aria-hidden": !raised, children: [
             SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (raised ? '\n' + sheetPageCss() : '') }),
             SP_JSX.jsx("div", { className: "gs-dim" }),
             SP_JSX.jsx("div", { className: "gs-scroll", style: { '--gs-y': `${scrollY}px` }, children: rows.map(({ id }, r) => {
                     if (id === 'media')
-                        return section(id, 'Trailers & screenshots', track(r, media.map((m, i) => SP_JSX.jsxs(SheetItem, { selected: isSel(r, i), className: "gs-card gs-media", style: { backgroundImage: m.thumb ? `url("${m.thumb}")` : undefined }, onPick: pick(r, i), children: [m.kind === 'video' && isSel(r, i) && m.src && SP_JSX.jsx("video", { src: m.src, muted: true, autoPlay: true, loop: true, playsInline: true }), m.kind === 'video' && SP_JSX.jsx("div", { className: "gs-play-badge", children: "▶" })] }, i)), 400));
+                        return section(id, 'Trailers & screenshots', track(r, media.map((m, i) => SP_JSX.jsxs(SheetItem, { selected: isSel(r, i), className: "gs-card gs-media", style: { backgroundImage: (m.thumbs ?? [m.thumb]).filter(Boolean).map((u) => `url("${u}")`).join(', ') || undefined }, onPick: pick(r, i), children: [m.kind === 'video' && isSel(r, i) && (m.dash || m.src) && SP_JSX.jsx(SheetVideo, { item: m, muted: true, height: 480 }), m.kind === 'video' && SP_JSX.jsx("div", { className: "gs-play-badge", children: "▶" })] }, i)), 400));
                     if (id === 'stuff')
                         return section(id, 'Your stuff', track(r, [
                             SP_JSX.jsxs(SheetItem, { selected: isSel(r, 0), className: "gs-card gs-stat", onPick: pick(r, 0), children: [SP_JSX.jsx("div", { className: "gs-label", children: tr('played') }), SP_JSX.jsx("div", { className: "gs-value", children: played })] }, "played"),
@@ -15183,10 +15554,14 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                             ach ? SP_JSX.jsxs(SheetItem, { selected: isSel(r, 2), className: "gs-card gs-ach", onPick: pick(r, 2), children: [
                                     SP_JSX.jsxs("div", { className: "gs-ach-top", children: [SP_JSX.jsx("div", { className: "gs-label", children: tr('achievements') }), SP_JSX.jsx("div", { className: "gs-value", style: { fontSize: 'calc(22 * var(--u))' }, children: `${ach.achieved} / ${ach.total}` })] }),
                                     SP_JSX.jsx("div", { className: "gs-bar", children: SP_JSX.jsx("div", { style: { width: `${Math.round((ach.achieved / Math.max(1, ach.total)) * 100)}%` } }) }),
-                                    icons.length > 0 && SP_JSX.jsx("div", { className: "gs-icons", children: icons.map((a, i) => SP_JSX.jsx("div", { className: `gs-icon${a.done ? '' : ' gs-icon-off'}`, title: a.name, style: { backgroundImage: `url("${a.img}")` } }, i)) })] }, "ach") : null,
+                                    icons.length > 0 && SP_JSX.jsx("div", { className: "gs-icons", children: icons.map((a, i) => SP_JSX.jsx("div", { className: `gs-icon${a.done ? '' : ' gs-icon-off'}`, title: a.name, style: { backgroundImage: `url("${a.img}")` } }, i)) }),
+                                    SP_JSX.jsx("div", { className: "gs-more-hint", children: "A  View all" })] }, "ach") : null,
                         ].filter(Boolean), 230));
                     if (id === 'community')
-                        return section(id, 'Community', track(r, community.map((c, i) => SP_JSX.jsx(SheetItem, { selected: isSel(r, i), className: "gs-card gs-com", style: { backgroundImage: `url("${c.img}")` }, onPick: pick(r, i), children: (c.title || c.author || c.type) && SP_JSX.jsxs("div", { className: "gs-com-text", children: [SP_JSX.jsx("div", { className: "gs-com-title", children: c.title || c.type }), c.author && SP_JSX.jsx("div", { className: "gs-com-by", children: c.author })] }) }, i)), 300));
+                        return section(id, 'Community', track(r, [
+                            ...community.map((c, i) => communityCard(c, isSel(r, i), pick(r, i), i)),
+                            SP_JSX.jsxs(SheetItem, { selected: isSel(r, community.length), className: "gs-card gs-com gs-viewall", onPick: pick(r, community.length), children: [SP_JSX.jsx("div", { className: "gs-viewall-grid", children: community.slice(0, 4).map((c, i) => SP_JSX.jsx("div", { style: { backgroundImage: `url("${c.img}")` } }, i)) }), SP_JSX.jsx("div", { className: "gs-viewall-label", children: "View all" })] }, "all"),
+                        ], 300));
                     return section(id, 'Game info', SP_JSX.jsxs(SheetItem, { selected: isSel(r, 0), className: "gs-card gs-info", onPick: pick(r, 0), children: [
                             SP_JSX.jsx("div", { className: "gs-capsule", style: capsule.length ? { backgroundImage: capsule.map((u) => `url("${u.replace(/"/g, '%22')}")`).join(', ') } : undefined }),
                             SP_JSX.jsxs("div", { className: "gs-info-body", children: [
@@ -15194,7 +15569,7 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                                     tags.length > 0 && SP_JSX.jsx("div", { className: "gs-tags", children: tags.map((t) => SP_JSX.jsx("span", { className: "gs-tag", children: t }, t)) }),
                                     facts.length > 0 && SP_JSX.jsx("dl", { className: "gs-facts", children: facts.flatMap(([k, v]) => [SP_JSX.jsx("dt", { children: k }, `${k}t`), SP_JSX.jsx("dd", { children: v }, `${k}d`)]) })] })] }));
                 }) }),
-            viewItem && SP_JSX.jsxs("div", { className: "gs-view", onClick: () => setView(null), children: [viewItem.kind === 'video' && viewItem.src ? SP_JSX.jsx("video", { src: viewItem.src, autoPlay: true, controls: false, loop: true, playsInline: true }, viewItem.src) : SP_JSX.jsx("img", { src: viewItem.full ?? viewItem.thumb, alt: "" }), SP_JSX.jsx("div", { className: "gs-view-count", children: `${view + 1} / ${media.length}  ·  ◀ ▶  ·  B` })] })
+            panelView()
         ] }), doc.body);
 }
 function Hero({ overview, details, restyle, clean }) {
