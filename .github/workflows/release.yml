@@ -13,11 +13,11 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      # Website uploads often arrive as several commits a few minutes apart.
-      # Wait, then build from the newest main so a release has every file.
+      # Website uploads often arrive as a few commits close together.
+      # A short wait, then build from the newest main; a later upload refreshes the release (below).
       - name: Wait for any remaining uploads
         if: github.event_name == 'push'
-        run: sleep 180
+        run: sleep 20
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -35,7 +35,9 @@ jobs:
         run: |
           tag="v${{ steps.v.outputs.version }}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag already exists, skipping"
+            # Same version uploaded again (a file that came late): refresh the release's zip with the newest files.
+            gh release upload "$tag" game-glance.zip --clobber
+            echo "Release $tag refreshed"
             exit 0
           fi
           gh release create "$tag" game-glance.zip \
