@@ -15074,13 +15074,9 @@ function sheetFlowCss() {
     const header = cls(themeClasses().header, 'TopCapsule');
     const logo = cls(themeClasses().header, 'BoxSizer');
     const toTop = backToTopSelector();
-    const art = header ? `${header} > *${logo ? `:not(${logo})` : ''}` : '';
     return [
-        // The header block stays in the page (its height keeps the layout); what it draws is held to the screen.
-        art ? `${art}, ${header}::before, ${header}::after { position: fixed !important; }` : '',
-        art ? `${art} { top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; }` : '',
-        header ? `${header}::after { inset: 0 !important; }` : '',
-        '.gs-art-dim { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; background: #000; opacity: var(--gs-dim, 0); pointer-events: none; }',
+        // The darkening over Steam's art and over the held copy behind the page (artHold), always the same.
+        '.gs-art-dim { position: absolute !important; inset: 0 !important; z-index: 5 !important; background: #000; opacity: var(--gs-dim, 0); pointer-events: none; }',
         '.gs-host ~ * { display: none !important; }',
         toTop ? `${toTop} { display: none !important; }` : '',
     ].join('\n');
@@ -15838,21 +15834,54 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
         let last = box.scrollTop;
         let swept = 0;
         const root = doc.documentElement;
-        // The darkening: a black layer over the held art, inside Steam's header (under the page's own parts).
+        // The art stays where it is as the page scrolls: an exact copy of Steam's header (same classes, so the same
+        // look) sits behind the scrolling page in a part that does not scroll; at the top Steam's own art covers it
+        // exactly, and scrolling simply uncovers it. (Fixed or sticky art cannot work: Steam's page wrapper is
+        // transformed.) Each gets the same darkening layer.
         let dim = null;
-        try {
-            const header = cls(themeClasses().header, 'TopCapsule');
-            const block = header ? doc.querySelector(header) : null;
-            if (block) {
+        let hold = null;
+        let heldSrc = '';
+        let artBlock = null;
+        const headerSel = cls(themeClasses().header, 'TopCapsule');
+        const dropFromCopy = [cls(themeClasses().header, 'BoxSizer'), cls(themeClasses().header, 'TitleImageContainer'), cls(themeClasses().header, 'SVGTitle')].filter(Boolean);
+        const artSrc = (el) => {
+            const img = el?.querySelector('img:not([src*="_blur"])');
+            return img?.currentSrc || img?.src || '';
+        };
+        const placeHold = () => {
+            try {
+                const block = headerSel ? doc.querySelector(headerSel) : null;
+                if (!block || !box.parentElement)
+                    return;
+                const src = artSrc(block);
+                if (hold?.isConnected && src === heldSrc)
+                    return;
+                hold?.remove();
+                hold = block.cloneNode(true);
+                for (const sel of dropFromCopy)
+                    hold.querySelectorAll(sel).forEach((el) => el.remove());
+                hold.classList.add('gs-art-hold');
+                hold.setAttribute('aria-hidden', 'true');
+                hold.style.visibility = 'visible';
+                // The darkening, on the copy (Steam's own art is not shown: the copy is the art, the page scrolls over it).
                 dim = doc.createElement('div');
                 dim.className = 'gs-art-dim';
-                block.appendChild(dim);
+                hold.appendChild(dim);
+                Object.assign(hold.style, { position: 'absolute', top: '0', left: '0', width: '100%', zIndex: '-1', pointerEvents: 'none', margin: '0', transform: 'none' });
+                heldSrc = src;
+                box.parentElement.insertBefore(hold, box);
+                artBlock = block;
             }
-        }
-        catch {
-            dim = null;
-        }
+            catch {
+                // the art scrolls with the page, as Steam's does
+            }
+        };
+        placeHold();
         const shade = () => {
+            placeHold();
+            // Steam's own art steps aside only once the page moves (at the top it covers the copy exactly).
+            if (artBlock?.isConnected)
+                artBlock.style.visibility = box.scrollTop > 0 && hold?.isConnected ? 'hidden' : '';
             try {
                 // The art darkens as the sheet comes up: full at the page's top, 35% once the sheet reaches the top.
                 const vh = doc.defaultView?.innerHeight ?? 800;
@@ -15898,6 +15927,9 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
             box.removeEventListener('scroll', onScroll);
             root.style.removeProperty('--gs-dim');
             dim?.remove();
+            hold?.remove();
+            if (artBlock)
+                artBlock.style.visibility = '';
         };
     }, [enabled, host, pageScroller, doc]);
     // The selected row comes up near the top, its card into view along the row (both are real scrollers: touch drags them).
