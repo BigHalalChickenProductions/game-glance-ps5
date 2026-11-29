@@ -11928,6 +11928,96 @@ function controller() {
  * single entry point for every A that opens a game from Home. Anything that cannot be set up still opens the page,
  * without motion; a press while a transition runs is ignored (before its sound, so a second A does not play it twice).
  */
+/** Game Glance PS5: the last game Home opened, and when (the page takes the controller at once for it). */
+let homeOpen = null;
+function noteHomeOpen(appId) {
+    homeOpen = { appId, at: Date.now() };
+}
+/** How long Steam may take to give the opened page the controller before it is handed over directly. */
+const PAGE_FOCUS_GRAB_MS = 120;
+/** How long the page watches its arrival (for the timing log). */
+const PAGE_FOCUS_WATCH_MS = 2500;
+/**
+ * Game Glance PS5: a page opened from Home takes the controller as soon as its Play button is there. Steam hands it over
+ * only once its own page switch has settled, and drops presses until then (the ~1 s you could not press anything).
+ * If Steam has not put its focus on the page's Play row within PAGE_FOCUS_GRAB_MS, Play is focused directly, as Steam's
+ * own D-pad does (focusElement). Also writes one timing line per open to Game Glance's log (game-glance.log).
+ */
+function usePageFocusGrab(ref, appId) {
+    SP_REACT.useEffect(() => {
+        const opened = homeOpen && homeOpen.appId === appId && Date.now() - homeOpen.at < 3000 ? homeOpen : null;
+        if (!opened)
+            return undefined;
+        homeOpen = null;
+        const doc = ref.current?.ownerDocument;
+        const view = doc?.defaultView;
+        if (!doc || !view?.requestAnimationFrame)
+            return undefined;
+        const mount = Date.now();
+        const play = pageArrivalSelectors().play;
+        let stopped = false;
+        let steamAt = null;
+        let grabAt = null;
+        let grabs = 0;
+        let settled = false;
+        let pressAt = null;
+        let longest = 0;
+        let last = view.performance?.now?.() ?? Date.now();
+        const onButton = () => {
+            if (pressAt === null)
+                pressAt = Date.now() - mount;
+        };
+        doc.addEventListener('vgp_onbuttondown', onButton, true);
+        const finish = () => {
+            if (stopped)
+                return;
+            stopped = true;
+            doc.removeEventListener('vgp_onbuttondown', onButton, true);
+            try {
+                void logHomeError(`open timing app ${appId}: press->page mounted ${mount - opened.at}ms, Steam focus on page ${steamAt === null ? 'never (by itself)' : `+${steamAt}ms`}, our hand-over ${grabAt === null ? 'not needed' : `+${grabAt}ms`} (${grabs} tries), first button press ${pressAt === null ? 'none' : `+${pressAt}ms`}, longest frame ${Math.round(longest)}ms`);
+            }
+            catch {
+                // the log is only for reports
+            }
+        };
+        const tick = () => {
+            if (stopped)
+                return;
+            const now = view.performance?.now?.() ?? Date.now();
+            longest = Math.max(longest, now - last);
+            last = now;
+            const since = Date.now() - mount;
+            try {
+                const section = play ? doc.querySelector(play) : null;
+                const gp = doc.querySelector('.gpfocus');
+                if (section && gp && section.contains(gp)) {
+                    // On the page: from here on focus is the player's (never taken back).
+                    if (steamAt === null && grabAt === null)
+                        steamAt = since;
+                    settled = true;
+                }
+                else if (!settled && section && since >= PAGE_FOCUS_GRAB_MS && grabs < 8) {
+                    const button = section.querySelector('[role="button"]');
+                    if (button && (grabs === 0 || since - (grabAt ?? 0) >= 100)) {
+                        grabs++;
+                        focusElement(button, 'the page\'s Play');
+                        if (grabAt === null)
+                            grabAt = since;
+                    }
+                }
+            }
+            catch {
+                // the page keeps Steam's own focus handling
+            }
+            if (since >= PAGE_FOCUS_WATCH_MS)
+                return finish();
+            view.requestAnimationFrame(tick);
+        };
+        view.requestAnimationFrame(tick);
+        return finish;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [appId]);
+}
 /** Game Glance PS5: how long the way back (the open in reverse) takes, ms. */
 const RETURN_MORPH_MS = 280;
 /**
@@ -12023,6 +12113,7 @@ function openGame(appId, source) {
     // The controller would drop this open anyway; the sound, the leaving mark and the pending open must not happen first.
     if (transition?.isRunning())
         return;
+    noteHomeOpen(appId);
     // Steam's own sound for going into a game's page (every open from Home: a card, the info button, a feed card).
     playNavSound('IntoGameDetail');
     markLeaving();
@@ -14736,6 +14827,8 @@ function Hero({ overview, details, restyle, clean }) {
     // Game Glance PS5: our launch animation instead of Steam's launch screen (setting).
     const { launchAnimation } = useSettings();
     useLaunchShow(heroRef, launching, launchAnimation !== false);
+    // Game Glance PS5: opened from Home, the page takes the controller at once (Steam held it back ~1 s).
+    usePageFocusGrab(heroRef, game.appId);
     // Opened from Spotlight Home's open transition: the page's new parts (or the whole page) arrive once it is ready.
     const arrival = useOpenArrival(heroRef, game.appId);
     SP_REACT.useEffect(() => {
