@@ -4398,7 +4398,7 @@ function SettingsPanel() {
         friends: (SP_JSX.jsx(DFL.ToggleField, { label: "Friends", description: "What your friends are playing, and what is trending among them.", checked: feedTabs.friends, onChange: (value) => settings.setFeedTab('friends', value) })),
         recommended: (SP_JSX.jsx(DFL.ToggleField, { label: "Recommended", description: "Games from your library to play next.", checked: feedTabs.recommended, onChange: (value) => settings.setFeedTab('recommended', value) })),
     };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "On: when a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game sheet", description: "On: Down from the bottom of a game's page raises a sheet with its trailers and screenshots, your stuff, community content and game info, in place of Steam's tabs. Off: Steam's tabs.", checked: gameSheet, onChange: (value) => settings.setGameSheet(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(OpenTraceList, {}), SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "On: when a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game sheet", description: "On: Down from the bottom of a game's page raises a sheet with its trailers and screenshots, your stuff, community content and game info, in place of Steam's tabs. Off: Steam's tabs.", checked: gameSheet, onChange: (value) => settings.setGameSheet(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
                                 ? `${fetching.found} found so far. You can close this menu.`
                                 : 'Fills in times and descriptions for every installed game, about one per second.', onClick: () => (fetching.running ? fetchAll.stop() : void fetchAll.start()), children: fetching.running
                                 ? `Stop (${fetching.done} / ${fetching.total || '…'})`
@@ -12172,11 +12172,160 @@ function openContext(appId, root, forceMorph = false) {
     const intent = { look: pageRestyled ? look : 'steam', mode: variant === 'morph' ? 'parts' : 'all', eyebrow, homeCloud, homeBars, homeFamily, homeMissing, homeUninstall, ...extrasFlags(extras, homeChipKeys) };
     return { root, appId, variant, look, heroUrl, intent, extras };
 }
+// ---- Game Glance PS5: open timings (diagnostics, shown in the Game Glance menu) -------------------------------------
+/**
+ * Records what happens when a game page opens: from Home (both opening styles) or any other way (the library), so the
+ * two can be compared. Times are from the press (from Home) or from the page appearing (other ways). Kept: the last 4.
+ */
+const openTraces = [];
+const openTraceListeners = new Set();
+let openTrace = null;
+function emitOpenTraces() {
+    for (const fn of openTraceListeners)
+        try {
+            fn();
+        }
+        catch {
+            // a closed menu
+        }
+}
+function useOpenTraces() {
+    const [, bump] = SP_REACT.useState(0);
+    SP_REACT.useEffect(() => {
+        const fn = () => bump((n) => n + 1);
+        openTraceListeners.add(fn);
+        return () => {
+            openTraceListeners.delete(fn);
+        };
+    }, []);
+    return openTraces;
+}
+/** Starts a trace (from Home: at the press, `home` the Home root; else at the page's mount). */
+function startOpenTrace(appId, from, doc, home = null) {
+    try {
+        const view = doc?.defaultView;
+        if (!view?.requestAnimationFrame)
+            return;
+        if (openTrace && !openTrace.done && openTrace.appId === appId && from !== 'home')
+            return;
+        if (openTrace && !openTrace.done)
+            openTrace.done = true;
+        const t0 = Date.now();
+        const tr = { appId, from, t0, marks: {}, presses: [], longest: 0, longestAt: 0, freezes: 0, done: false };
+        openTrace = tr;
+        const at = () => Date.now() - t0;
+        const mark = (k) => {
+            if (tr.marks[k] === undefined)
+                tr.marks[k] = at();
+        };
+        if (from !== 'home')
+            mark('page');
+        const top = cls(themeClasses().transition, 'TopLevelTransition');
+        const enter = cls(themeClasses().transition, 'Enter');
+        let last = view.performance.now();
+        let pageLayer = null;
+        const focusedEl = () => doc.querySelector('.gpfocus');
+        const onButton = (e) => {
+            const before = focusedEl();
+            const p = { at: at(), button: Number(e.detail?.button), result: '?' };
+            tr.presses.push(p);
+            setTimeout(() => {
+                const after = focusedEl();
+                p.result = after !== before ? 'moved' : 'nothing';
+            }, 300);
+        };
+        doc.addEventListener('vgp_onbuttondown', onButton, true);
+        const tick = () => {
+            if (tr.done)
+                return;
+            const now = view.performance.now();
+            const gap = now - last;
+            last = now;
+            if (gap > tr.longest) {
+                tr.longest = Math.round(gap);
+                tr.longestAt = at();
+            }
+            if (gap > 100)
+                tr.freezes++;
+            try {
+                if (!pageLayer) {
+                    const hero = doc.querySelector('.gg-hero');
+                    if (hero) {
+                        mark('page');
+                        pageLayer = top ? hero.closest(top) : null;
+                    }
+                }
+                if (home && !home.isConnected)
+                    mark('homeGone');
+                if (pageLayer && enter && !pageLayer.matches(enter))
+                    mark('switchDone');
+                const f = focusedEl();
+                if (f && pageLayer && pageLayer.contains(f))
+                    mark('focus');
+                else if (f && !pageLayer && doc.querySelector('.gg-hero') && !f.closest('.gh-root'))
+                    mark('focus');
+            }
+            catch {
+                // a mark less
+            }
+            if (at() > 4000) {
+                tr.done = true;
+                doc.removeEventListener('vgp_onbuttondown', onButton, true);
+                openTraces.unshift(tr);
+                openTraces.length = Math.min(openTraces.length, 4);
+                emitOpenTraces();
+                try {
+                    void logHomeError(`open trace: ${describeOpenTrace(tr)}`);
+                }
+                catch {
+                    // the menu has it
+                }
+                return;
+            }
+            view.requestAnimationFrame(tick);
+        };
+        view.requestAnimationFrame(tick);
+    }
+    catch {
+        // no trace
+    }
+}
+function describeOpenTrace(tr) {
+    const ms = (v) => (v === undefined ? 'never' : `${(v / 1000).toFixed(2)}s`);
+    const name = traceAppName(tr.appId);
+    const from = tr.from === 'home' ? `from Home (${tr.style})` : 'not from Home';
+    const presses = tr.presses.length ? tr.presses.slice(0, 5).map((p) => `${ms(p.at)} ${p.result}`).join(', ') : 'none';
+    return `${name} ${from}: page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes)`;
+}
+function traceAppName(appId) {
+    try {
+        return globalThis.appStore?.GetAppOverviewByAppID?.(appId)?.display_name ?? String(appId);
+    }
+    catch {
+        return String(appId);
+    }
+}
+/** The Game Glance menu's list of the last opens. */
+function OpenTraceList() {
+    const list = useOpenTraces();
+    return SP_JSX.jsx(DFL.PanelSection, { title: "Open timings (for Claude)", children: list.length === 0
+            ? SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: 12, opacity: 0.7 }, children: "Open a game from Home and from the library, then come back here." }) })
+            : list.map((tr, i) => SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: 11, lineHeight: 1.35, whiteSpace: 'normal', wordBreak: 'break-word' }, children: describeOpenTrace(tr) }) }, `${tr.t0}${i}`)) });
+}
 function openGame(appId, source) {
     // The controller would drop this open anyway; the sound, the leaving mark and the pending open must not happen first.
     if (transition?.isRunning())
         return;
     noteHomeOpen(appId);
+    try {
+        const homeRoot = source?.closest?.('.gh-root') ?? globalThis.document?.querySelector?.('.gh-root:not(.gh-bridge)') ?? null;
+        startOpenTrace(appId, 'home', homeRoot?.ownerDocument ?? source?.ownerDocument, homeRoot);
+        if (openTrace)
+            openTrace.style = settings.get().openAnimation === 'smooth' ? 'Smooth' : 'Fast';
+    }
+    catch {
+        // no trace
+    }
     // Steam's own sound for going into a game's page (every open from Home: a card, the info button, a feed card).
     playNavSound('IntoGameDetail');
     markLeaving();
@@ -15956,6 +16105,13 @@ function Hero({ overview, details, restyle, clean }) {
     const unifideckSize = useUnifideckSize(game.appId, game.isShortcut && typeof uniInstalled === 'boolean', uniInstalled === true, restyle);
     // Unifideck's own word for the size item, read from its hidden row in this page (its plugin does the translating).
     const heroRef = SP_REACT.useRef(null);
+    // Game Glance PS5: a page opened another way (the library) is timed too, from its appearing (open timings).
+    SP_REACT.useEffect(() => {
+        const doc = heroRef.current?.ownerDocument;
+        if (doc && !(openTrace && !openTrace.done && openTrace.appId === game.appId))
+            startOpenTrace(game.appId, 'other', doc);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const [pageDoc, setPageDoc] = SP_REACT.useState(null);
     SP_REACT.useEffect(() => setPageDoc(heroRef.current?.ownerDocument ?? null), [game.appId]);
     // Hover looks follow a mouse (home/mouseMode), here as on Home.
