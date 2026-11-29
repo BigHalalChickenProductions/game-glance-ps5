@@ -4391,7 +4391,7 @@ function SettingsPanel() {
         friends: (SP_JSX.jsx(DFL.ToggleField, { label: "Friends", description: "What your friends are playing, and what is trending among them.", checked: feedTabs.friends, onChange: (value) => settings.setFeedTab('friends', value) })),
         recommended: (SP_JSX.jsx(DFL.ToggleField, { label: "Recommended", description: "Games from your library to play next.", checked: feedTabs.recommended, onChange: (value) => settings.setFeedTab('recommended', value) })),
     };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "When a game starts, its logo glides to the middle of the screen over its darkened art, instead of Steam's launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "On: when a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
                                 ? `${fetching.found} found so far. You can close this menu.`
                                 : 'Fills in times and descriptions for every installed game, about one per second.', onClick: () => (fetching.running ? fetchAll.stop() : void fetchAll.start()), children: fetching.running
                                 ? `Stop (${fetching.done} / ${fetching.total || '…'})`
@@ -8393,6 +8393,12 @@ function openingRules() {
         soft('.gh-root.gh-rev .gh-open-extras', `animation: gh-rev-out ${Math.round(RETURN_MORPH_MS * 0.5)}ms ease both`),
         soft('.gh-root.gh-rev[data-gh-normal] [data-normal-move], .gh-root.gh-rev[data-gh-clean] .gh-clean-info [data-clean-move]', `animation: gh-twin-out ${RETURN_MORPH_MS}ms linear both`),
         soft('.gh-root.gh-rev:is([data-gh-normal], [data-gh-clean]) :is(.gh-chip-label, .gh-chip-value, .gh-chip-bar)', `animation: gh-twin-in ${RETURN_MORPH_MS}ms linear both`),
+        // The page cards' glass shrinks back to one panel over all the chips: it dissolves into the chips' own glass as it
+        // comes to rest, instead of ending as one glass blob over them.
+        `@keyframes gh-rev-late-out { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }`,
+        soft('.gh-root.gh-rev[data-gh-normal] .gh-normal-card::before', `animation: gh-rev-late-out ${RETURN_MORPH_MS}ms ease-in both`),
+        soft('.gh-root.gh-rev[data-gh-clean] .gh-clean-info', `animation: gh-rev-late-out ${RETURN_MORPH_MS}ms ease-in both`),
+        soft('.gh-root.gh-rev :is(.gh-open-shell, .gh-open-ring)[data-i]', `animation: gh-rev-late-out ${RETURN_MORPH_MS}ms ease-in both`),
         soft('.gh-twin[data-role="title"]', `${pageType('title', dd)} max-width: ${dd(640)}; white-space: normal; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 ${dd(4)} ${dd(30)} rgba(0,0,0,.4)`),
         soft('.gh-twin[data-role="eyebrow"]', `${pageType('eyebrow', dd)} color: var(--glance-accent-text)`),
         // The page's labels inherit a 1.5 line height from Steam (PAGE_TYPE leaves it out): stated here.
@@ -9257,6 +9263,8 @@ function launchOverlayOffCss() {
 }
 /** The launch animation's timings, ms. */
 const LAUNCH_SHOW = { move: 800, dim: 700, out: 350 };
+/** The word under the logo while a game starts. */
+const LAUNCH_WORD = 'LAUNCHING';
 const LAUNCH_EASE = 'cubic-bezier(.22,.8,.2,1)';
 /**
  * Game Glance PS5's launch animation, drawn in the page's document over everything: the art darkens and the game's
@@ -9330,7 +9338,19 @@ function startLaunchShow(doc) {
                 transition: `transform ${LAUNCH_SHOW.move}ms ${LAUNCH_EASE}` });
             layer.appendChild(mover);
             layer.dataset.to = `translate(${fx - start.x}px, ${fy - start.y}px) scale(${scale})`;
+            layer.dataset.below = String(fy + fh);
         }
+        // "LAUNCHING", white, under the logo (or the middle): fades in as the logo lands, then breathes gently.
+        const label = doc.createElement('div');
+        label.textContent = LAUNCH_WORD;
+        const below = Number(layer.dataset.below);
+        Object.assign(label.style, { position: 'absolute', left: '0', width: '100%', top: `${Number.isFinite(below) ? below + Math.round(vh * 0.035) : Math.round(vh * 0.6)}px`, margin: '0',
+            textAlign: 'center', color: '#fff', fontSize: `${Math.max(14, Math.round(vh * 0.024))}px`, fontWeight: '700', letterSpacing: '.32em', textIndent: '.32em',
+            textShadow: '0 2px 12px rgba(0,0,0,.6)', opacity: '0', transition: `opacity 400ms ease ${Math.round(LAUNCH_SHOW.move * 0.6)}ms` });
+        layer.appendChild(label);
+        const style = doc.createElement('style');
+        style.textContent = '@keyframes gg-launch-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }';
+        layer.appendChild(style);
         doc.body.appendChild(layer);
         void layer.offsetWidth;
         // Next frame: the move and the darkening start (committed from the start values first).
@@ -9338,6 +9358,13 @@ function startLaunchShow(doc) {
             layer.style.backgroundColor = 'rgba(0, 0, 0, 0.62)';
             if (mover && layer.dataset.to)
                 mover.style.transform = layer.dataset.to;
+            label.style.opacity = '1';
+            setTimeout(() => {
+                if (label.isConnected) {
+                    label.style.transition = 'none';
+                    label.style.animation = 'gg-launch-breathe 1800ms ease-in-out infinite';
+                }
+            }, LAUNCH_SHOW.move + 400);
         });
         let gone = false;
         const remove = () => {
@@ -11902,7 +11929,7 @@ function controller() {
  * without motion; a press while a transition runs is ignored (before its sound, so a second A does not play it twice).
  */
 /** Game Glance PS5: how long the way back (the open in reverse) takes, ms. */
-const RETURN_MORPH_MS = 450;
+const RETURN_MORPH_MS = 280;
 /**
  * The way back from a game's page: Home appears already turned into the page (the open's end state, drawn at once), then
  * plays the open in reverse back to itself. Returns whether it runs; any failure leaves Home as it is.
@@ -11931,7 +11958,7 @@ function playReturn(root, appId) {
         root.setAttribute('data-gh-phase', 'to');
         void root.offsetWidth;
         const done = undo;
-        view.requestAnimationFrame(() => view.requestAnimationFrame(() => {
+        view.requestAnimationFrame(() => {
             try {
                 root.classList.remove('gh-rev-snap');
                 root.classList.add('gh-rev');
@@ -11948,8 +11975,8 @@ function playReturn(root, appId) {
                     console.warn(`${LOG_PREFIX} Home: could not end the way back`, error);
                 }
                 root.classList.remove('gh-rev');
-            }, RETURN_MORPH_MS + 60);
-        }));
+            }, RETURN_MORPH_MS + 40);
+        });
         return true;
     }
     catch (error) {
