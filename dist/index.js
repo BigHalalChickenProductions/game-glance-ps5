@@ -9359,10 +9359,16 @@ function startLaunchShow(doc) {
         Object.assign(label.style, { display: 'inline-block', color: 'rgba(255, 255, 255, 0.88)', fontSize: `${Math.max(15, Math.round(vh * 0.026))}px`, fontWeight: '500', letterSpacing: '0.02em',
             lineHeight: '1.3', textShadow: '0 1px 10px rgba(0,0,0,.5)', opacity: '0', clipPath: 'inset(0 50% 0 50%)', transform: 'scale(0.96)',
             transition: `clip-path 650ms ${reveal} ${delay}ms, transform 650ms ${reveal} ${delay}ms, opacity 300ms ease ${delay}ms` });
+        // A small spinning ring on the text's left, inside the same reveal.
+        const spinner = doc.createElement('span');
+        const ring = Math.max(14, Math.round(vh * 0.024));
+        Object.assign(spinner.style, { display: 'inline-block', width: `${ring}px`, height: `${ring}px`, marginRight: `${Math.round(ring * 0.6)}px`, verticalAlign: '-0.15em', boxSizing: 'border-box',
+            borderRadius: '50%', border: `${Math.max(2, Math.round(ring / 8))}px solid rgba(255, 255, 255, 0.22)`, borderTopColor: 'rgba(255, 255, 255, 0.9)', animation: 'gg-launch-spin 900ms linear infinite' });
+        label.insertBefore(spinner, label.firstChild);
         row.appendChild(label);
         layer.appendChild(row);
         const style = doc.createElement('style');
-        style.textContent = '@keyframes gg-launch-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }';
+        style.textContent = '@keyframes gg-launch-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .6; } } @keyframes gg-launch-spin { to { transform: rotate(360deg); } }';
         layer.appendChild(style);
         doc.body.appendChild(layer);
         void layer.offsetWidth;
@@ -14941,13 +14947,30 @@ const GS_CSS = `
 .gs-root { position: fixed; inset: 0; z-index: 9000; pointer-events: none; --u: min(calc(100vw / 1280), calc(100vh / 800)); font-family: inherit; color: #fff; }
 .gs-dim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4,6,10,.55), rgba(4,6,10,.86) 45%, rgba(4,6,10,.94)); opacity: 0; transition: opacity ${GS_SHEET_MS}ms ease; }
 .gs-up .gs-dim { opacity: 1; }
-.gs-scroll { position: absolute; left: 0; right: 0; top: 0; padding: calc(72 * var(--u)) calc(56 * var(--u)) calc(120 * var(--u)); transform: translateY(100vh); opacity: 0;
-  transition: transform ${GS_SHEET_MS}ms cubic-bezier(.2,.8,.2,1), opacity ${GS_SHEET_MS}ms ease; will-change: transform; }
-.gs-up .gs-scroll { opacity: 1; transform: translateY(calc(var(--gs-y, 0px) * -1)); pointer-events: auto; }
+.gs-slide { position: absolute; inset: 0; transform: translateY(100vh); opacity: 0; transition: transform ${GS_SHEET_MS}ms cubic-bezier(.2,.8,.2,1), opacity ${GS_SHEET_MS}ms ease; will-change: transform; }
+.gs-up .gs-slide { opacity: 1; transform: none; }
+.gs-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; box-sizing: border-box;
+  padding: calc(72 * var(--u)) calc(56 * var(--u)) calc(160 * var(--u)); touch-action: pan-y; }
+.gs-up .gs-scroll { pointer-events: auto; }
+.gs-scroll::-webkit-scrollbar, .gs-track::-webkit-scrollbar, .gs-panel-scroll::-webkit-scrollbar { display: none; }
+.gs-close { position: absolute; top: calc(18 * var(--u)); right: calc(22 * var(--u)); z-index: 9200; width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: 999px; pointer-events: auto;
+  display: flex; align-items: center; justify-content: center; font-size: calc(17 * var(--u)); color: #fff; background: rgba(12,16,22,.55); border: 1px solid rgba(255,255,255,.25); }
+.gs-compat { width: calc(300 * var(--u)); height: calc(150 * var(--u)); padding: calc(18 * var(--u)); display: flex; flex-direction: column; gap: calc(12 * var(--u)); }
+.gs-times { display: grid; grid-template-columns: 1fr auto; gap: calc(5 * var(--u)) calc(12 * var(--u)); margin: 0; font-size: calc(14 * var(--u)); }
+.gs-times dt { color: rgba(255,255,255,.7); }
+.gs-times dd { margin: 0; font-weight: 700; text-align: right; }
+.gs-compat-none { font-size: calc(15 * var(--u)); color: rgba(255,255,255,.6); }
+.gs-compat-sub { font-size: calc(13 * var(--u)); color: rgba(255,255,255,.6); }
+.gs-badge-row { display: flex; align-items: center; gap: calc(12 * var(--u)); margin-top: calc(6 * var(--u)); }
+.gs-badge { padding: calc(6 * var(--u)) calc(14 * var(--u)); border-radius: 999px; color: #111; font-weight: 800; font-size: calc(15 * var(--u)); letter-spacing: .04em; }
+.gs-deck-mark { width: calc(30 * var(--u)); height: calc(30 * var(--u)); border-radius: 999px; display: flex; align-items: center; justify-content: center; color: #111; font-weight: 800; font-size: calc(16 * var(--u)); }
+.gs-deck-label { font-size: calc(22 * var(--u)); font-weight: 700; }
 .gs-section { margin: 0 0 calc(34 * var(--u)); }
 .gs-head { font-size: calc(13 * var(--u)); font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.62); margin: 0 0 calc(12 * var(--u)); }
 .gs-row { position: relative; overflow: visible; }
-.gs-track { display: flex; gap: calc(16 * var(--u)); transition: transform 260ms cubic-bezier(.2,.8,.2,1); }
+.gs-track { display: flex; gap: calc(16 * var(--u)); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+  padding: calc(10 * var(--u)) calc(56 * var(--u)); margin: calc(-10 * var(--u)) calc(-56 * var(--u)); touch-action: pan-x pan-y; }
+.gs-track::after { content: ""; flex: 0 0 calc(40 * var(--u)); }
 .gs-card { position: relative; flex: 0 0 auto; border-radius: calc(14 * var(--u)); overflow: hidden; background: rgba(12,16,22,.38); border: 1px solid rgba(255,255,255,.12);
   backdrop-filter: blur(16px); box-sizing: border-box; transition: transform 180ms ease, box-shadow 180ms ease; }
 .gs-card.gs-focus, .gs-card:focus-visible { transform: scale(1.04); box-shadow: 0 0 0 calc(2 * var(--u)) rgba(255,255,255,.92), 0 calc(14 * var(--u)) calc(40 * var(--u)) calc(-8 * var(--u)) rgba(0,0,0,.6); outline: none; }
@@ -14982,11 +15005,11 @@ const GS_CSS = `
 .gs-facts dd { margin: 0; }
 .gs-view { position: fixed; inset: 0; z-index: 9100; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; pointer-events: auto; }
 .gs-view-media { width: 92vw; height: 84vh; object-fit: contain; border-radius: calc(10 * var(--u)); background: #000; }
-img.gs-view-media { width: auto; height: auto; max-width: 92vw; max-height: 84vh; background: none; box-shadow: 0 calc(20 * var(--u)) calc(60 * var(--u)) rgba(0,0,0,.6); }
+img.gs-view-media { background: none; }
 .gs-panel { position: fixed; inset: 0; z-index: 9100; background: rgba(4,6,10,.95); pointer-events: auto; overflow: hidden; }
 .gs-panel-head { position: absolute; left: calc(56 * var(--u)); top: calc(28 * var(--u)); z-index: 2; font-size: calc(15 * var(--u)); font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.75); }
 .gs-panel::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(76 * var(--u)); z-index: 1; background: linear-gradient(rgba(4,6,10,1) 60%, rgba(4,6,10,0)); }
-.gs-panel-scroll { padding: calc(84 * var(--u)) calc(56 * var(--u)) calc(90 * var(--u)); transition: transform 240ms cubic-bezier(.2,.8,.2,1); }
+.gs-panel-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; box-sizing: border-box; padding: calc(84 * var(--u)) calc(56 * var(--u)) calc(90 * var(--u)); }
 .gs-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(16 * var(--u)); }
 .gs-grid .gs-com { width: auto; height: calc(180 * var(--u)); }
 .gs-achlist { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(12 * var(--u)); }
@@ -15006,6 +15029,9 @@ img.gs-view-media { width: auto; height: auto; max-width: 92vw; max-height: 84vh
 .gs-viewall-label { position: relative; font-size: calc(18 * var(--u)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: calc(10 * var(--u)) calc(20 * var(--u)); border-radius: 999px; background: rgba(12,16,22,.6); border: 1px solid rgba(255,255,255,.3); }
 .gs-more-hint { position: absolute; right: calc(16 * var(--u)); top: calc(48 * var(--u)); font-size: calc(11 * var(--u)); letter-spacing: .14em; color: rgba(255,255,255,.5); opacity: 0; transition: opacity 180ms; }
 .gs-ach.gs-focus .gs-more-hint { opacity: 1; }
+.gs-view-caption { position: absolute; left: 0; right: 0; top: calc(22 * var(--u)); text-align: center; font-size: calc(15 * var(--u)); color: #fff; }
+.gs-view-title { font-weight: 700; }
+.gs-view-by { color: rgba(255,255,255,.65); margin-left: calc(10 * var(--u)); }
 .gs-view-count { position: absolute; bottom: calc(24 * var(--u)); left: 0; right: 0; text-align: center; font-size: calc(13 * var(--u)); letter-spacing: .2em; color: rgba(255,255,255,.7); }
 `;
 /** What hides on the page while the sheet is up (the same parts as under the launch screen: everything with text). */
@@ -15323,16 +15349,63 @@ async function loadMoreCommunity(appId, pages) {
     }
     return out;
 }
-function GameSheet({ doc, game, overview, details, description, locale }) {
+const protonMemo = new Map();
+/** ProtonDB's summary for a Steam game ({ tier, total, trendingTier }), or null. */
+function useProtonDb(appId, wanted) {
+    const [data, setData] = SP_REACT.useState(() => (protonMemo.has(appId) ? protonMemo.get(appId) : undefined));
+    SP_REACT.useEffect(() => {
+        if (!wanted || !appId)
+            return undefined;
+        if (protonMemo.has(appId)) {
+            setData(protonMemo.get(appId));
+            return undefined;
+        }
+        let live = true;
+        const timer = setTimeout(async () => {
+            let found = null;
+            try {
+                const r = await fetchNoCors(`https://www.protondb.com/api/v1/reports/summaries/${appId}.json`);
+                if (r.status === 200) {
+                    const j = await r.json();
+                    if (typeof j?.tier === 'string')
+                        found = { tier: j.tier, total: Number(j.total) || 0, trendingTier: typeof j.trendingTier === 'string' ? j.trendingTier : null };
+                }
+            }
+            catch {
+                found = null;
+            }
+            protonMemo.set(appId, found);
+            if (live)
+                setData(found);
+        }, GS_LOAD_DELAY_MS);
+        return () => {
+            live = false;
+            clearTimeout(timer);
+        };
+    }, [appId, wanted]);
+    return data;
+}
+const PROTON_TIERS = { platinum: ['Platinum', '#b4c7dc'], gold: ['Gold', '#cfb53b'], silver: ['Silver', '#a6a6a6'], bronze: ['Bronze', '#cd7f32'], borked: ['Borked', '#ff4b4b'], native: ['Native', '#5cd65c'], pending: ['Pending', '#9aa0a6'] };
+/** Steam Deck compatibility from the game's overview: [label, colour, mark]. */
+function deckCompat(overview) {
+    switch (Number(overview?.steam_deck_compat_category)) {
+        case 3: return ['Verified', '#59bf40', '\u2714'];
+        case 2: return ['Playable', '#ffc82c', 'i'];
+        case 1: return ['Unsupported', '#9aa0a6', '\u2298'];
+        default: return ['Unknown', '#9aa0a6', '?'];
+    }
+}
+function GameSheet({ doc, game, overview, details, description, locale, hltb }) {
     const { gameSheet } = useSettings();
     const enabled = gameSheet !== false && !!doc;
     const data = useSheetData(game.appId, game.isShortcut, enabled);
+    const proton = useProtonDb(game.isShortcut ? 0 : game.appId, enabled);
     const [raised, setRaised] = SP_REACT.useState(false);
+    const scrollRef = SP_REACT.useRef(null);
+    const panelScrollRef = SP_REACT.useRef(null);
     // A full-screen panel over the sheet: { kind: 'media' | 'community' | 'achievements', index }.
     const [panel, setPanel] = SP_REACT.useState(null);
     const [focus, setFocus] = SP_REACT.useState({ row: 0, index: 0 });
-    const [scrollY, setScrollY] = SP_REACT.useState(0);
-    const [panelY, setPanelY] = SP_REACT.useState(0);
     const [moreCommunity, setMoreCommunity] = SP_REACT.useState([]);
     // The community grid loads on as it scrolls, a page at a time, until Steam has no more (as Steam's own).
     const communityPaging = SP_REACT.useRef({ page: 1, loading: false, done: false });
@@ -15361,7 +15434,8 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
     if (community.length)
         rows.push({ id: 'community', count: community.length + 1 });
     rows.push({ id: 'info', count: 1 });
-    const panelCount = (p) => (!p ? 0 : p.kind === 'media' ? media.length : p.kind === 'community' ? allCommunity.length : achList?.length ?? 0);
+    rows.push({ id: 'compat', count: 3 });
+    const panelCount = (p) => (!p ? 0 : p.kind === 'media' ? media.length : p.kind === 'community' || p.kind === 'cview' ? allCommunity.length : achList?.length ?? 0);
     const openCommunity = (i) => {
         const c = allCommunity[i];
         if (c?.url)
@@ -15398,8 +15472,15 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                 loadNextCommunity();
             }
             else
-                openCommunity(index);
+                setPanel({ kind: 'cview', index, back: null });
         }
+        else if (id === 'compat' && index === 0 && hltb?.status === 'found') {
+            const url = hltbUrl(hltb);
+            if (url)
+                DFL.Navigation.NavigateToExternalWeb(url);
+        }
+        else if (id === 'compat' && index === 1 && !game.isShortcut)
+            DFL.Navigation.NavigateToExternalWeb(`https://www.protondb.com/app/${game.appId}`);
         else if (id === 'stuff' && index === 2 && ach) {
             setPanel({ kind: 'achievements', index: 0 });
             if (achList === null)
@@ -15425,6 +15506,8 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         };
         let okAt = 0;
         let backAt = 0;
+        // B from a community item opened from the grid goes back to the grid (at that item), else to the sheet.
+        const stepBack = (p) => setPanel(p?.kind === 'cview' && p.back === 'grid' ? { kind: 'community', index: p.index } : null);
         const move = (row, index) => {
             const now = live.current;
             const r = Math.min(Math.max(0, row), now.rows.length - 1);
@@ -15451,18 +15534,27 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
             try {
                 const button = Number(e.detail?.button);
                 const now = live.current;
+                // Only the D-pad, A, B, X, Y, the bumpers and triggers (1-12) are the sheet's: Steam's and Quick Access's go through.
+                if (!(button >= 1 && button <= 12))
+                    return;
                 if (now.panel) {
                     consume(e);
                     const cols = GS_COLS[now.panel.kind] ?? 1;
                     if (button === GS_BACK) {
                         backAt = Date.now();
-                        setPanel(null);
+                        stepBack(now.panel);
                     }
                     else if (button === LEFT || button === RIGHT)
                         movePanel(button === RIGHT ? 1 : -1);
                     else if ((button === DPAD_UP || button === DPAD_DOWN) && cols > 1)
                         movePanel(button === DPAD_DOWN ? cols : -cols);
                     else if (button === GS_OK && now.panel.kind === 'community') {
+                        // A community item opens full screen (back to the grid with B).
+                        okAt = Date.now();
+                        setPanel({ kind: 'cview', index: now.panel.index, back: 'grid' });
+                    }
+                    else if (button === GS_OK && now.panel.kind === 'cview') {
+                        // A on the full view: the post itself, on Steam's site.
                         okAt = Date.now();
                         now.openCommunity(now.panel.index);
                     }
@@ -15490,7 +15582,6 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                     back.current = target;
                     remembered.current = {};
                     setFocus({ row: 0, index: 0 });
-                    setScrollY(0);
                     setRaised(true);
                     playNavSound('BasicNav');
                     return;
@@ -15539,6 +15630,8 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                 return;
             okAt = Date.now();
             if (now.panel?.kind === 'community')
+                setPanel({ kind: 'cview', index: now.panel.index, back: 'grid' });
+            else if (now.panel?.kind === 'cview')
                 now.openCommunity(now.panel.index);
             else if (!now.panel)
                 now.activate(now.focus.row, now.focus.index);
@@ -15553,7 +15646,7 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
             }
             if (now.panel) {
                 consume(e);
-                setPanel(null);
+                stepBack(now.panel);
             }
             else if (now.raised) {
                 consume(e);
@@ -15569,49 +15662,110 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
             win.removeEventListener('vgp_oncancel', onCancel, true);
         };
     }, [doc, enabled, lower]);
+    // Touch: a swipe up on the page raises the sheet (Steam's tabs are gone, so the page has nothing below); a swipe down
+    // at the sheet's top lowers it. Taps work on every card (each picks and opens).
     SP_REACT.useEffect(() => {
-        if (!raised)
+        if (!enabled || !doc)
+            return undefined;
+        let start = null;
+        const inSheet = (t) => !!asElement(t)?.closest?.('.gs-root');
+        const pageScroller = () => {
+            for (let el = doc.querySelector('.gg-hero'); el && el !== doc.body; el = el.parentElement) {
+                const oy = doc.defaultView?.getComputedStyle(el).overflowY;
+                if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight)
+                    return el;
+            }
+            return null;
+        };
+        const onStart = (e) => {
+            const t = e.touches?.[0];
+            const now = live.current;
+            start = null;
+            if (!t || now.panel)
+                return;
+            if (!now.raised && !inSheet(e.target))
+                start = { x: t.clientX, y: t.clientY, mode: 'raise' };
+            else if (now.raised && inSheet(e.target) && (scrollRef.current?.scrollTop ?? 0) <= 2)
+                start = { x: t.clientX, y: t.clientY, mode: 'lower' };
+        };
+        const onMove = (e) => {
+            const t = e.touches?.[0];
+            if (!start || !t)
+                return;
+            const dx = t.clientX - start.x;
+            const dy = t.clientY - start.y;
+            if (Math.abs(dx) > Math.abs(dy))
+                return;
+            if (start.mode === 'raise' && dy < -70) {
+                start = null;
+                back.current = doc.querySelector('.gpfocus');
+                remembered.current = {};
+                setFocus({ row: 0, index: 0 });
+                setRaised(true);
+                // The swipe also scrolled the page into the empty space below: back to its top.
+                const box = pageScroller();
+                if (box)
+                    setTimeout(() => box.scrollTo({ top: 0, behavior: 'smooth' }), 60);
+            }
+            else if (start.mode === 'lower' && dy > 90 && (scrollRef.current?.scrollTop ?? 0) <= 2) {
+                start = null;
+                lower();
+            }
+        };
+        const onEnd = () => {
+            start = null;
+        };
+        doc.addEventListener('touchstart', onStart, { capture: true, passive: true });
+        doc.addEventListener('touchmove', onMove, { capture: true, passive: true });
+        doc.addEventListener('touchend', onEnd, { capture: true, passive: true });
+        return () => {
+            doc.removeEventListener('touchstart', onStart, true);
+            doc.removeEventListener('touchmove', onMove, true);
+            doc.removeEventListener('touchend', onEnd, true);
+        };
+    }, [doc, enabled, lower]);
+    // The selected row comes up near the top, its card into view along the row (both are real scrollers: touch drags them).
+    const steered = SP_REACT.useRef(false);
+    SP_REACT.useEffect(() => {
+        const scroller = scrollRef.current;
+        if (!raised) {
+            if (scroller)
+                scroller.scrollTop = 0;
+            steered.current = false;
             return;
+        }
         try {
             const sec = rowRefs.current[rows[focus.row]?.id];
-            if (sec)
-                setScrollY(Math.max(0, sec.offsetTop - (doc?.defaultView?.innerHeight ?? 800) * 0.09));
+            const smooth = steered.current ? 'smooth' : 'auto';
+            steered.current = true;
+            if (sec && scroller)
+                scroller.scrollTo({ top: Math.max(0, sec.offsetTop - (doc?.defaultView?.innerHeight ?? 800) * 0.09), behavior: smooth });
+            const track = sec?.querySelector('.gs-track');
+            const card = track?.children?.[focus.index];
+            if (track && card)
+                track.scrollTo({ left: Math.max(0, card.offsetLeft - track.clientWidth * 0.3), behavior: smooth });
         }
         catch {
             // the sheet stays where it is
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [raised, focus.row]);
+    }, [raised, focus.row, focus.index]);
     // A list panel keeps its selected item in view.
     SP_REACT.useEffect(() => {
         if (!panel || panel.kind === 'media')
             return;
         const el = panelSel.current;
+        const box = panelScrollRef.current;
         const vh = doc?.defaultView?.innerHeight ?? 800;
-        if (el)
-            setPanelY(Math.max(0, el.offsetTop - vh * 0.3));
+        if (el && box)
+            box.scrollTo({ top: Math.max(0, el.offsetTop - vh * 0.3), behavior: 'smooth' });
     }, [panel, doc, achList, allCommunity.length]);
-    SP_REACT.useEffect(() => {
-        if (!panel)
-            setPanelY(0);
-    }, [panel?.kind]);
     // Near the end of the community grid (its last two rows): the next page.
     SP_REACT.useEffect(() => {
-        if (panel?.kind === 'community' && panel.index >= allCommunity.length - GS_COLS.community * 2)
+        if ((panel?.kind === 'community' || panel?.kind === 'cview') && panel.index >= allCommunity.length - GS_COLS.community * 2)
             loadNextCommunity();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [panel?.kind, panel?.index, allCommunity.length]);
-    const trackX = (row, count, itemW) => {
-        const at = focus.row === row ? focus.index : remembered.current[row] ?? 0;
-        const vw = doc?.defaultView?.innerWidth ?? 1280;
-        const u = Math.min(vw / 1280, (doc?.defaultView?.innerHeight ?? 800) / 800);
-        const step = (itemW + 16) * u;
-        const room = vw - 112 * u;
-        const total = count * step - 16 * u;
-        if (total <= room)
-            return 0;
-        return Math.min(Math.max(0, at * step - room * 0.3), total - room);
-    };
     if (!enabled)
         return null;
     const isSel = (r, i) => raised && !panel && focus.row === r && focus.index === i;
@@ -15631,8 +15785,24 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         store?.released ? ['Released', store.released] : null,
     ].filter(Boolean);
     const section = (id, title, body) => SP_JSX.jsxs("div", { className: "gs-section", ref: (el) => { rowRefs.current[id] = el; }, children: [SP_JSX.jsx("div", { className: "gs-head", children: title }), body] }, id);
-    const track = (r, items, itemW) => SP_JSX.jsx("div", { className: "gs-row", children: SP_JSX.jsx("div", { className: "gs-track", style: { transform: `translateX(${-trackX(r, items.length, itemW)}px)` }, children: items }) });
+    const track = (r, items) => SP_JSX.jsx("div", { className: "gs-row", children: SP_JSX.jsx("div", { className: "gs-track", children: items }) });
     const communityCard = (c, selected, onPick, key, ref) => SP_JSX.jsx("div", { ref: ref, className: `gs-card gs-com${selected ? ' gs-focus' : ''}`, style: { backgroundImage: `url("${c.img}")` }, onClick: onPick, children: (c.title || c.author || c.type) && SP_JSX.jsxs("div", { className: "gs-com-text", children: [SP_JSX.jsx("div", { className: "gs-com-title", children: c.title || c.type }), c.author && SP_JSX.jsx("div", { className: "gs-com-by", children: c.author })] }) }, key);
+    const compatCards = (r) => {
+        const times = hltb?.status === 'found' ? hltb.times : null;
+        const hours = (h) => (h ? formatHours(h, locale) : '\u2014');
+        const tier = proton?.tier ? PROTON_TIERS[proton.tier] ?? [proton.tier, '#9aa0a6'] : null;
+        const [deckLabel, deckColor, deckMark] = deckCompat(overview);
+        return [
+            SP_JSX.jsxs(SheetItem, { selected: isSel(r, 0), className: "gs-card gs-compat", onPick: pick(r, 0), children: [SP_JSX.jsx("div", { className: "gs-label", children: "How long to beat" }),
+                    times ? SP_JSX.jsx("dl", { className: "gs-times", children: [['Main story', times.main], ['Main + extras', times.mainExtras], ['Completionist', times.completionist]].flatMap(([k, v]) => [SP_JSX.jsx("dt", { children: k }, `${k}t`), SP_JSX.jsx("dd", { children: hours(v) }, `${k}d`)]) })
+                        : SP_JSX.jsx("div", { className: "gs-compat-none", children: hltb?.status === 'notFound' ? 'Not on HowLongToBeat' : hltb?.status === 'unavailable' ? "Couldn't reach HowLongToBeat" : 'Loading\u2026' })] }, "hltb"),
+            SP_JSX.jsxs(SheetItem, { selected: isSel(r, 1), className: "gs-card gs-compat", onPick: pick(r, 1), children: [SP_JSX.jsx("div", { className: "gs-label", children: "ProtonDB" }),
+                    tier ? SP_JSX.jsxs("div", { className: "gs-badge-row", children: [SP_JSX.jsx("span", { className: "gs-badge", style: { background: tier[1] }, children: tier[0] }), proton.total > 0 && SP_JSX.jsx("span", { className: "gs-compat-sub", children: `${proton.total} reports` })] })
+                        : SP_JSX.jsx("div", { className: "gs-compat-none", children: game.isShortcut ? 'Not a Steam game' : proton === null ? 'No reports' : 'Loading\u2026' })] }, "proton"),
+            SP_JSX.jsxs(SheetItem, { selected: isSel(r, 2), className: "gs-card gs-compat", onPick: pick(r, 2), children: [SP_JSX.jsx("div", { className: "gs-label", children: "Steam Deck" }),
+                    SP_JSX.jsxs("div", { className: "gs-badge-row", children: [SP_JSX.jsx("span", { className: "gs-deck-mark", style: { background: deckColor }, children: deckMark }), SP_JSX.jsx("span", { className: "gs-deck-label", children: deckLabel })] })] }, "deck"),
+        ];
+    };
     const panelView = () => {
         if (!panel)
             return null;
@@ -15645,12 +15815,24 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                         : SP_JSX.jsx("img", { className: "gs-view-media", src: item.full ?? item.thumb, alt: "" }, `i${panel.index}`),
                     SP_JSX.jsx("div", { className: "gs-view-count", children: `${panel.index + 1} / ${media.length}` })] });
         }
+        if (panel.kind === 'cview') {
+            const c = allCommunity[panel.index];
+            if (!c)
+                return null;
+            // Steam's full image: the preview's address without its resize options (the preview if that fails).
+            const full = c.img.split('?')[0];
+            return SP_JSX.jsxs("div", { className: "gs-view", onClick: () => setPanel(panel.back === 'grid' ? { kind: 'community', index: panel.index } : null), children: [
+                    SP_JSX.jsx("img", { className: "gs-view-media", src: full, alt: "", onError: (e) => { if (e.currentTarget.src !== c.img) e.currentTarget.src = c.img; } }, `c${panel.index}`),
+                    (c.title || c.author) && SP_JSX.jsxs("div", { className: "gs-view-caption", children: [c.title && SP_JSX.jsx("span", { className: "gs-view-title", children: c.title }), c.author && SP_JSX.jsx("span", { className: "gs-view-by", children: c.author })] }),
+                    SP_JSX.jsx("div", { className: "gs-view-count", children: `${panel.index + 1}` })] });
+        }
         const list = panel.kind === 'community' ? allCommunity : achList ?? [];
         const title = panel.kind === 'community' ? 'Community' : `${tr('achievements')}${ach ? `  ${ach.achieved} / ${ach.total}` : ''}`;
         return SP_JSX.jsxs("div", { className: "gs-panel", children: [
                 SP_JSX.jsx("div", { className: "gs-panel-head", children: title }),
-                SP_JSX.jsx("div", { className: "gs-panel-scroll", style: { transform: `translateY(${-panelY}px)` }, children: panel.kind === 'community'
-                        ? SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "gs-grid", children: list.map((c, i) => communityCard(c, i === panel.index, () => { setPanel({ kind: 'community', index: i }); openCommunity(i); }, i, i === panel.index ? panelSel : undefined)) }),
+                SP_JSX.jsx("div", { className: "gs-close", onClick: () => setPanel(null), children: "\u2715" }),
+                SP_JSX.jsx("div", { className: "gs-panel-scroll", ref: panelScrollRef, children: panel.kind === 'community'
+                        ? SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "gs-grid", children: list.map((c, i) => communityCard(c, i === panel.index, () => setPanel({ kind: 'cview', index: i, back: 'grid' }), i, i === panel.index ? panelSel : undefined)) }),
                                 communityLoading && SP_JSX.jsx("div", { className: "gs-empty", style: { textAlign: 'center' }, children: "Loading more\u2026" })] })
                         : achList === null
                             ? SP_JSX.jsx("div", { className: "gs-empty", children: "Loading…" })
@@ -15663,7 +15845,7 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
     return SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${raised ? ' gs-up' : ''}`, "aria-hidden": !raised, children: [
             SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (raised ? '\n' + sheetPageCss() : '') }),
             SP_JSX.jsx("div", { className: "gs-dim" }),
-            SP_JSX.jsx("div", { className: "gs-scroll", style: { '--gs-y': `${scrollY}px` }, children: rows.map(({ id }, r) => {
+            SP_JSX.jsx("div", { className: "gs-slide", children: SP_JSX.jsx("div", { className: "gs-scroll", ref: scrollRef, children: rows.map(({ id }, r) => {
                     if (id === 'media')
                         return section(id, 'Trailers & screenshots', track(r, media.map((m, i) => SP_JSX.jsxs(SheetItem, { selected: isSel(r, i), className: "gs-card gs-media", style: { backgroundImage: (m.thumbs ?? [m.thumb]).filter(Boolean).map((u) => `url("${u}")`).join(', ') || undefined }, onPick: pick(r, i), children: [m.kind === 'video' && isSel(r, i) && (m.dash || m.src) && SP_JSX.jsx(SheetVideo, { item: m, muted: true, height: 480 }), m.kind === 'video' && SP_JSX.jsx("div", { className: "gs-play-badge", children: "▶" })] }, i)), 400));
                     if (id === 'stuff')
@@ -15681,13 +15863,18 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                             ...community.map((c, i) => communityCard(c, isSel(r, i), pick(r, i), i)),
                             SP_JSX.jsxs(SheetItem, { selected: isSel(r, community.length), className: "gs-card gs-com gs-viewall", onPick: pick(r, community.length), children: [SP_JSX.jsx("div", { className: "gs-viewall-grid", children: community.slice(0, 4).map((c, i) => SP_JSX.jsx("div", { style: { backgroundImage: `url("${c.img}")` } }, i)) }), SP_JSX.jsx("div", { className: "gs-viewall-label", children: "View all" })] }, "all"),
                         ], 300));
-                    return section(id, 'Game info', SP_JSX.jsxs(SheetItem, { selected: isSel(r, 0), className: "gs-card gs-info", onPick: pick(r, 0), children: [
+                    if (id === 'info')
+                        return section(id, 'Game info', SP_JSX.jsxs(SheetItem, { selected: isSel(r, 0), className: "gs-card gs-info", onPick: pick(r, 0), children: [
                             SP_JSX.jsx("div", { className: "gs-capsule", style: capsule.length ? { backgroundImage: capsule.map((u) => `url("${u.replace(/"/g, '%22')}")`).join(', ') } : undefined }),
                             SP_JSX.jsxs("div", { className: "gs-info-body", children: [
                                     desc && SP_JSX.jsx("p", { className: "gs-desc", children: desc }),
                                     tags.length > 0 && SP_JSX.jsx("div", { className: "gs-tags", children: tags.map((t) => SP_JSX.jsx("span", { className: "gs-tag", children: t }, t)) }),
                                     facts.length > 0 && SP_JSX.jsx("dl", { className: "gs-facts", children: facts.flatMap(([k, v]) => [SP_JSX.jsx("dt", { children: k }, `${k}t`), SP_JSX.jsx("dd", { children: v }, `${k}d`)]) })] })] }));
-                }) }),
+                    if (id === 'compat')
+                        return section(id, 'Length & compatibility', track(r, compatCards(r)));
+                    return null;
+                }) }) }),
+            raised && !panel && SP_JSX.jsx("div", { className: "gs-close", onClick: lower, children: "\u2715" }),
             panelView()
         ] }), doc.body);
 }
@@ -15780,7 +15967,7 @@ function Hero({ overview, details, restyle, clean }) {
     const cleanStyle = clean ? cleanCss() : '';
     const ringStyle = pageDoc?.defaultView ? ringCss(pageDoc.defaultView) : '';
     const eyebrow = restyle ? openedFrom?.eyebrow ?? lastPlayedEyebrow(overview, locale, launcher?.lastPlayed ?? null) : null;
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [restyle && game.appId !== 0 && SP_JSX.jsx(GameSheet, { doc: pageDoc, game: game, overview: overview, details: details, description: description, locale: locale }), restyle && statusBar && !launching && SP_JSX.jsx(GameStatusBar, {}), game.isShortcut && SP_JSX.jsx(UnifideckRowNav, {}), restyle && SP_JSX.jsx(PlayRowNav, {}), restyle && game.isShortcut && SP_JSX.jsx(UnifideckCloud, { appId: game.appId, installed: uniInstalled }), restyle && game.name !== '' && (SP_JSX.jsxs("div", { className: "gg-titleblock", children: [SP_JSX.jsx(GameTitle, { appId: game.appId, name: game.name, logo: gameLogo, className: "gg-title", logoClassName: "gg-logo", unit: pageUnit }), SP_JSX.jsx(GameMetadata, { doc: pageDoc, eyebrow: eyebrow }, game.appId)] })), SP_JSX.jsxs("div", { className: "gg-hero", ref: heroRef, children: [SP_JSX.jsx("style", { children: themeCss({ restyle, heroFit }) }), SP_JSX.jsx(PageTweaks, { restyle: restyle }), SP_JSX.jsx("style", { children: unifideckCss({ restyle }) }), ringStyle && SP_JSX.jsx("style", { children: ringStyle }), cleanStyle && SP_JSX.jsx("style", { children: cleanStyle }), launching && SP_JSX.jsx("style", { children: launchCss() }), launchAnimation !== false && SP_JSX.jsx("style", { children: launchOverlayOffCss() }), accent && SP_JSX.jsx("style", { children: accentCss(accent) }), fillCss && SP_JSX.jsx("style", { children: fillCss }), arrival && restyle && SP_JSX.jsx("style", { children: arrivingCss(clean ? 'clean' : 'spotlight', arrival.intent.mode, arrival.revealed, { cloud: arrival.intent.homeCloud === false, bars: arrival.intent.homeBars, desc: arrival.intent.homeDesc, hltb: arrival.intent.homeHltb, family: arrival.intent.homeFamily, missing: arrival.intent.homeMissing, size: arrival.intent.homeSize, uninstall: arrival.intent.homeUninstall === true }) }), source && (SP_JSX.jsx(GameSourcePill, { label: source, doc: pageDoc, appId: game.appId, active: restyle, children: restyle && SP_JSX.jsx(LibraryPill, { doc: pageDoc, appId: game.appId }) })), cleanStyle && SP_JSX.jsx(CleanInfo, { game: game, hltb: hltb, locale: locale, size: size }), !cleanStyle && (SP_JSX.jsxs(CardsRow, { selectable: restyle, children: [SP_JSX.jsx(InfoCard, { game: game, locale: locale, description: description, size: size, onPress: restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined }), SP_JSX.jsx(HltbCard, { result: hltb, playedMinutes: game.playedMinutes, locale: locale, restyle: restyle, onPress: restyle && hltbUrl(hltb) ? () => openHltbPage(hltb) : undefined })] })), SP_JSX.jsx("div", { className: "gg-more", "aria-hidden": "true", children: "\u2304" })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [restyle && game.appId !== 0 && SP_JSX.jsx(GameSheet, { doc: pageDoc, game: game, overview: overview, details: details, description: description, locale: locale, hltb: hltb }), restyle && statusBar && !launching && SP_JSX.jsx(GameStatusBar, {}), game.isShortcut && SP_JSX.jsx(UnifideckRowNav, {}), restyle && SP_JSX.jsx(PlayRowNav, {}), restyle && game.isShortcut && SP_JSX.jsx(UnifideckCloud, { appId: game.appId, installed: uniInstalled }), restyle && game.name !== '' && (SP_JSX.jsxs("div", { className: "gg-titleblock", children: [SP_JSX.jsx(GameTitle, { appId: game.appId, name: game.name, logo: gameLogo, className: "gg-title", logoClassName: "gg-logo", unit: pageUnit }), SP_JSX.jsx(GameMetadata, { doc: pageDoc, eyebrow: eyebrow }, game.appId)] })), SP_JSX.jsxs("div", { className: "gg-hero", ref: heroRef, children: [SP_JSX.jsx("style", { children: themeCss({ restyle, heroFit }) }), SP_JSX.jsx(PageTweaks, { restyle: restyle }), SP_JSX.jsx("style", { children: unifideckCss({ restyle }) }), ringStyle && SP_JSX.jsx("style", { children: ringStyle }), cleanStyle && SP_JSX.jsx("style", { children: cleanStyle }), launching && SP_JSX.jsx("style", { children: launchCss() }), launchAnimation !== false && SP_JSX.jsx("style", { children: launchOverlayOffCss() }), accent && SP_JSX.jsx("style", { children: accentCss(accent) }), fillCss && SP_JSX.jsx("style", { children: fillCss }), arrival && restyle && SP_JSX.jsx("style", { children: arrivingCss(clean ? 'clean' : 'spotlight', arrival.intent.mode, arrival.revealed, { cloud: arrival.intent.homeCloud === false, bars: arrival.intent.homeBars, desc: arrival.intent.homeDesc, hltb: arrival.intent.homeHltb, family: arrival.intent.homeFamily, missing: arrival.intent.homeMissing, size: arrival.intent.homeSize, uninstall: arrival.intent.homeUninstall === true }) }), source && (SP_JSX.jsx(GameSourcePill, { label: source, doc: pageDoc, appId: game.appId, active: restyle, children: restyle && SP_JSX.jsx(LibraryPill, { doc: pageDoc, appId: game.appId }) })), cleanStyle && SP_JSX.jsx(CleanInfo, { game: game, hltb: hltb, locale: locale, size: size }), !cleanStyle && (SP_JSX.jsxs(CardsRow, { selectable: restyle, children: [SP_JSX.jsx(InfoCard, { game: game, locale: locale, description: description, size: size, onPress: restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined }), SP_JSX.jsx(HltbCard, { result: hltb, playedMinutes: game.playedMinutes, locale: locale, restyle: restyle, onPress: restyle && hltbUrl(hltb) ? () => openHltbPage(hltb) : undefined })] })), SP_JSX.jsx("div", { className: "gg-more", "aria-hidden": "true", children: "\u2304" })] })] }));
 }
 function GameHero(props) {
     const settings = useSettings();
