@@ -12257,6 +12257,8 @@ function startOpenTrace(appId, from, doc, home = null) {
                 }
                 if (home && !home.isConnected)
                     mark('homeGone');
+                if (pageLayer && tr.steam === undefined)
+                    tr.steam = describeSteamSwitch(pageLayer);
                 if (pageLayer && tr.fade === undefined) {
                     const cs = view.getComputedStyle(pageLayer);
                     tr.fade = `${pageLayer.className.split(' ').map((c) => c.replace(/_[a-z0-9]{4,}$/i, '')).join('+')} | transition ${cs.transitionProperty} ${cs.transitionDuration}/${cs.transitionDelay} | animation ${cs.animationName} ${cs.animationDuration}/${cs.animationDelay}`;
@@ -12294,12 +12296,46 @@ function startOpenTrace(appId, from, doc, home = null) {
         // no trace
     }
 }
+/**
+ * What drives Steam's page switch, read from its React components above the page's route layer: each one's name, the
+ * timing it was given (timeout, in/appear) and whether it waits for an end event (addEndListener) or a callback.
+ */
+function describeSteamSwitch(layer) {
+    try {
+        const key = Object.keys(layer).find((k) => k.startsWith('__reactFiber'));
+        let fiber = key ? layer[key] : null;
+        const out = [];
+        for (let depth = 0; fiber && depth < 14 && out.length < 6; depth++, fiber = fiber.return) {
+            const type = fiber.type;
+            if (!type || typeof type === 'string')
+                continue;
+            const name = type.displayName || type.name || '?';
+            const props = fiber.memoizedProps ?? {};
+            const bits = [];
+            for (const k of ['timeout', 'in', 'appear', 'enter', 'exit', 'mountOnEnter', 'unmountOnExit'])
+                if (props[k] !== undefined)
+                    bits.push(`${k}=${typeof props[k] === 'object' ? JSON.stringify(props[k]) : String(props[k])}`);
+            for (const k of ['addEndListener', 'onEnter', 'onEntering', 'onEntered', 'onExited'])
+                if (typeof props[k] === 'function')
+                    bits.push(k);
+            const st = fiber.stateNode?.state;
+            if (st && typeof st === 'object' && 'status' in st)
+                bits.push(`status=${st.status}`);
+            if (bits.length || /transition|route|switch/i.test(name))
+                out.push(`${name}(${bits.join(' ')})`);
+        }
+        return out.join(' < ') || 'none found';
+    }
+    catch (error) {
+        return `unreadable (${error?.message ?? error})`;
+    }
+}
 function describeOpenTrace(tr) {
     const ms = (v) => (v === undefined ? 'never' : `${(v / 1000).toFixed(2)}s`);
     const name = traceAppName(tr.appId);
     const from = tr.from === 'home' ? `from Home (${tr.style})` : 'not from Home';
     const presses = tr.presses.length ? tr.presses.slice(0, 5).map((p) => `${ms(p.at)} ${p.result}`).join(', ') : 'none';
-    return `${name} ${from}: page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)}${tr.nudges ? ` (nudged ${tr.nudges}x from ${ms(tr.marks.nudge)})` : ''} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes) · Steam's switch: ${tr.fade ?? '?'}`;
+    return `${name} ${from}: page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes) · Steam's switch: ${tr.fade ?? '?'} · Steam's switch inside: ${tr.steam ?? '?'}`;
 }
 function traceAppName(appId) {
     try {
@@ -16109,45 +16145,6 @@ function Hero({ overview, details, restyle, clean }) {
     const unifideckSize = useUnifideckSize(game.appId, game.isShortcut && typeof uniInstalled === 'boolean', uniInstalled === true, restyle);
     // Unifideck's own word for the size item, read from its hidden row in this page (its plugin does the translating).
     const heroRef = SP_REACT.useRef(null);
-    // Game Glance PS5: Steam's page switch (its route layer's Enter state) held the page back for seconds after it had
-    // appeared, everywhere (the library too): once the page is here, Steam is told its switch animation has ended (the
-    // events its own fade sends at its end), a few times while it is still entering.
-    SP_REACT.useEffect(() => {
-        const doc = heroRef.current?.ownerDocument;
-        const view = doc?.defaultView;
-        const top = cls(themeClasses().transition, 'TopLevelTransition');
-        const enter = cls(themeClasses().transition, 'Enter');
-        const layer = top ? heroRef.current?.closest(top) : null;
-        if (!view || !layer || !enter)
-            return undefined;
-        let count = 0;
-        const timer = setInterval(() => {
-            try {
-                if (!layer.isConnected || !layer.matches(enter) || count >= 8) {
-                    clearInterval(timer);
-                    return;
-                }
-                count++;
-                if (openTrace && !openTrace.done) {
-                    openTrace.nudges = count;
-                    if (openTrace.marks.nudge === undefined)
-                        openTrace.marks.nudge = Date.now() - openTrace.t0;
-                }
-                for (const prop of ['opacity', 'transform']) {
-                    const ev = typeof view.TransitionEvent === 'function' ? new view.TransitionEvent('transitionend', { propertyName: prop, bubbles: true }) : new view.Event('transitionend', { bubbles: true });
-                    layer.dispatchEvent(ev);
-                }
-                const name = view.getComputedStyle(layer).animationName;
-                const an = typeof view.AnimationEvent === 'function' ? new view.AnimationEvent('animationend', { animationName: name && name !== 'none' ? name : '', bubbles: true }) : new view.Event('animationend', { bubbles: true });
-                layer.dispatchEvent(an);
-            }
-            catch {
-                clearInterval(timer);
-            }
-        }, 300);
-        return () => clearInterval(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
     // Game Glance PS5: a page opened another way (the library) is timed too, from its appearing (open timings).
     SP_REACT.useEffect(() => {
         const doc = heroRef.current?.ownerDocument;
