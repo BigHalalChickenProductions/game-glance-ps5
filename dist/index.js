@@ -10151,6 +10151,10 @@ function handOverAt(variant) {
 }
 /** Game Glance PS5: how long after the press the page is opened under Home (a few frames: the motion is running by then). */
 const EARLY_NAV_MS = 50;
+const decodedArt = new WeakSet();
+const decodingArt = new WeakSet();
+/** Game Glance PS5: the longest Home waits, fully drawn over the page, for the page's art before fading onto it. */
+const PAGE_WAIT_MAX_MS = 350;
 function createOpenTransition(deps) {
     let running = false;
     let undoHome = null;
@@ -10255,17 +10259,36 @@ function createOpenTransition(deps) {
     };
     const handOver = (path, fadeIn) => {
         if (navigated) {
-            // Game Glance PS5: the page is already open (and usable) under Home. Home itself (still on screen, held over the
-            // page) settles its text onto the page's and fades away: no frozen copy to build, so no hitch at the hand-over.
-            const h = hold;
-            if (deps.homeAlive?.() === false || !h)
+            // Game Glance PS5: the page is already open (and usable) under the moving copy, which settles its text onto the
+            // page's and fades away.
+            const b = bridge;
+            if (!b)
                 return finish(true);
-            safely('could not settle Home', () => {
-                unsettle = deps.settleLive?.() ?? null;
-            });
-            safely('could not fade Home', () => h.fadeOut(OPEN_TIMINGS.bridgeFade));
-            if (!later(() => finish(true), OPEN_TIMINGS.bridgeFade))
-                finish(true);
+            // Home only fades once the page under it has its art drawn (a page still loading showed black through the
+            // fade), waiting at most PAGE_WAIT_MAX_MS; Home holds its finished look meanwhile.
+            const waitStart = Date.now();
+            const fade = () => {
+                if (!running || bridge !== b)
+                    return;
+                let showable = true;
+                try {
+                    showable = deps.pageShowable?.() !== false;
+                }
+                catch {
+                    showable = true;
+                }
+                if (!showable && Date.now() - waitStart < PAGE_WAIT_MAX_MS) {
+                    if (!later(fade, 16))
+                        showable = true;
+                    else
+                        return;
+                }
+                safely('could not settle the text twins', () => b.settle?.());
+                safely('could not fade the copy', () => b.fadeOut(OPEN_TIMINGS.bridgeFade));
+                if (!later(() => finish(true), OPEN_TIMINGS.bridgeFade))
+                    finish(true);
+            };
+            fade();
             return;
         }
         try {
@@ -10322,15 +10345,19 @@ function createOpenTransition(deps) {
                 return;
             }
             if (deps.earlyNavigate?.() === true) {
+                // Game Glance PS5: a moving copy of Home covers the screen from the press, so Steam opens the page under it
+                // exactly as it does without us (its own transition untouched: the page takes the controller as soon as on stock).
                 try {
-                    hold = deps.holdHome?.() ?? null;
+                    bridge = deps.homeAlive?.() === false ? null : deps.mountBridge(true);
                 }
                 catch (error) {
-                    warn('could not hold Home', error);
-                    hold = null;
+                    warn('could not place the moving copy', error);
+                    bridge = null;
                 }
+                if (bridge)
+                    safely('could not follow Home', () => deps.followHome?.(bridge));
             }
-            if (hold) {
+            if (bridge) {
                 // The page opens a few frames after the press, once Home's motion is running on its own: building the page
                 // in the press's own frame held the motion's first frame back (the delay on pressing A).
                 navigated = true;
@@ -10378,7 +10405,7 @@ function createOpenTransition(deps) {
  */
 /** The bridge's fade: most of it early (the page's new parts show through soon), a long soft tail. */
 const BRIDGE_FADE_EASE = 'cubic-bezier(.2,.65,.3,1)';
-function mountOpenBridge(root, css = '', extras = [], drop = [], settle) {
+function mountOpenBridge(root, css = '', extras = [], drop = [], settle, live = false) {
     const doc = root.ownerDocument;
     const parent = doc?.body;
     if (!doc || !parent)
@@ -10407,7 +10434,9 @@ function mountOpenBridge(root, css = '', extras = [], drop = [], settle) {
         box.appendChild(style);
     }
     const copy = root.cloneNode(true);
-    copy.classList.add('gh-bridge');
+    // Game Glance PS5: a live copy (made at the press) keeps animating; it is frozen (gh-bridge) only as it settles.
+    if (!live)
+        copy.classList.add('gh-bridge');
     // Not Home's "just back" state (homeCss .gh-back: its UI fading in after B): in the copy that fade would replay from 0.
     copy.classList.remove('gh-back');
     // Parts already gone by the hand-over (`drop`: Home's game row, tabs and feed) are left out: on the Ally they were
@@ -10437,8 +10466,24 @@ function mountOpenBridge(root, css = '', extras = [], drop = [], settle) {
             box.style.opacity = '0';
         },
         settle() {
-            if (!removed)
-                settle?.(copy);
+            if (removed)
+                return;
+            copy.classList.add('gh-bridge');
+            settle?.(copy);
+        },
+        follow(from) {
+            // The copy takes the live root's opening state as it changes (the motion's "to" frame, its variables).
+            try {
+                for (const name of from.getAttributeNames())
+                    if (name.startsWith('data-gh'))
+                        copy.setAttribute(name, from.getAttribute(name) ?? '');
+                const style = from.getAttribute('style');
+                if (style !== null)
+                    copy.setAttribute('style', style);
+            }
+            catch {
+                // the copy keeps the state it was made with
+            }
         },
         remove() {
             if (removed)
@@ -10503,6 +10548,8 @@ function withSteamBarBack(bridge, giveBack) {
     };
     if (bridge.settle)
         wrapped.settle = () => bridge.settle?.();
+    if (bridge.follow)
+        wrapped.follow = (from) => bridge.follow?.(from);
     return wrapped;
 }
 
@@ -11568,7 +11615,7 @@ function controller() {
             next = null;
             return active ? startHome(active) : null;
         },
-        mountBridge: () => {
+        mountBridge: (live = false) => {
             const c = active;
             if (!c?.root)
                 return null;
@@ -11590,9 +11637,9 @@ function controller() {
             // Home's game row, tabs and feed have left (or faded with the rest) by the hand-over: the copy goes without them.
             // At the page's ready the copy's text twins glide onto the page's text as measured (openHome.settleTwins).
             const look = c.intent.look;
-            const bridge = mountOpenBridge(c.root, steamEnterOffCss(), extras, ['.gh-recents', '.gh-tabs', '.gh-feed'], (copy) => {
+            const bridge = mountOpenBridge(c.root, steamEnterOffCss(), extras, live ? [] : ['.gh-recents', '.gh-tabs', '.gh-feed'], (copy) => {
                 settleTwins(copy, doc, pageTwinTargets(look));
-            });
+            }, live);
             if (c.intent.look !== 'steam')
                 return bridge;
             // Steam's own page draws no status bar of ours: Steam's top bar is given back as the copy starts to fade (it fades in under it).
@@ -11604,6 +11651,20 @@ function controller() {
         },
         earlyNavigate: () => settings.get().openAnimation === 'smooth',
         homeAlive: () => Boolean(active?.root?.isConnected),
+        followHome: (bridge) => {
+            // Frame by frame until the live root's motion has started ("to"), the copy is given its state.
+            const root = active?.root;
+            const view = root?.ownerDocument?.defaultView;
+            if (!root || !view || !bridge?.follow)
+                return;
+            let frames = 0;
+            const step = () => {
+                bridge.follow(root);
+                if (root.getAttribute('data-gh-phase') !== 'to' && frames++ < 20)
+                    view.requestAnimationFrame(step);
+            };
+            step();
+        },
         holdHome: () => {
             const doc = active?.root?.ownerDocument;
             const css = steamExitHoldCss();
@@ -11626,6 +11687,40 @@ function controller() {
                     setTimeout(() => style.remove(), 1500);
                 },
             };
+        },
+        pageShowable: () => {
+            const c = active;
+            const doc = c?.root?.ownerDocument;
+            if (!doc)
+                return true;
+            const sel = pageArrivalSelectors();
+            if (!sel.headerImg)
+                return true;
+            const img = doc.querySelector(sel.headerImg);
+            if (!img || img.complete !== true || !(Number(img.naturalWidth) > 0))
+                return false;
+            // Decoded before it is shown (a hidden image may only be decoded when first drawn: a blank frame).
+            if (!decodedArt.has(img)) {
+                if (!decodingArt.has(img)) {
+                    decodingArt.add(img);
+                    Promise.resolve(img.decode?.()).then(() => decodedArt.add(img), () => decodedArt.add(img));
+                }
+                return false;
+            }
+            // Steam shows the art's wrapper a frame after the image loads: it must be up too (up to Steam's route layer,
+            // which our hold keeps hidden).
+            const view = doc.defaultView;
+            const top = cls(themeClasses().transition, 'TopLevelTransition');
+            for (let el = img; el && view; el = el.parentElement) {
+                if (top && el.matches?.(top))
+                    break;
+                if (Number(view.getComputedStyle(el).opacity) < 0.99)
+                    return false;
+            }
+            if (c.intent.look === 'steam')
+                return true;
+            const block = doc.querySelector('.gg-titleblock');
+            return !!block && block.getClientRects().length > 0;
         },
         settleLive: () => {
             const c = active;
