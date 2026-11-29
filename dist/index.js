@@ -12257,8 +12257,27 @@ function startOpenTrace(appId, from, doc, home = null) {
                 }
                 if (home && !home.isConnected)
                     mark('homeGone');
-                if (pageLayer && tr.steam === undefined)
+                if (pageLayer && tr.steam === undefined) {
                     tr.steam = describeSteamSwitch(pageLayer);
+                    // Every real start, restart and end of Steam's fade on its layer (not its children's).
+                    tr.layerEvents = [];
+                    for (const type of ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel', 'animationend']) {
+                        pageLayer.addEventListener(type, (e) => {
+                            if (e.target === pageLayer && tr.layerEvents.length < 14)
+                                tr.layerEvents.push(`${type.replace(/^(transition|animation)/, '')} ${e.propertyName ?? e.animationName ?? ''} ${(at() / 1000).toFixed(2)}s${e.isTrusted ? '' : ' (ours)'}`);
+                        }, true);
+                    }
+                }
+                // Images inside the page still loading (Steam may wait for them before ending its switch).
+                if (pageLayer) {
+                    const loading = [...pageLayer.querySelectorAll('img')].filter((img) => !img.complete);
+                    if (tr.imgMax === undefined || loading.length > tr.imgMax)
+                        tr.imgMax = loading.length;
+                    if (loading.length === 0 && tr.imgMax > 0)
+                        mark('imgsDone');
+                    else
+                        tr.imgSlow = loading.slice(0, 3).map((img) => (img.className || img.alt || img.src.split('/').slice(-2).join('/')).slice(0, 40)).join(', ');
+                }
                 if (pageLayer && tr.fade === undefined) {
                     const cs = view.getComputedStyle(pageLayer);
                     tr.fade = `${pageLayer.className.split(' ').map((c) => c.replace(/_[a-z0-9]{4,}$/i, '')).join('+')} | transition ${cs.transitionProperty} ${cs.transitionDuration}/${cs.transitionDelay} | animation ${cs.animationName} ${cs.animationDuration}/${cs.animationDelay}`;
@@ -12335,7 +12354,7 @@ function describeOpenTrace(tr) {
     const name = traceAppName(tr.appId);
     const from = tr.from === 'home' ? `from Home (${tr.style})` : 'not from Home';
     const presses = tr.presses.length ? tr.presses.slice(0, 5).map((p) => `${ms(p.at)} ${p.result}`).join(', ') : 'none';
-    return `${name} ${from}: page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes) · Steam's switch: ${tr.fade ?? '?'} · Steam's switch inside: ${tr.steam ?? '?'}`;
+    return `${name} ${from}: page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes) · Steam's switch: ${tr.fade ?? '?'} · Steam's fade on its layer: ${tr.layerEvents?.length ? tr.layerEvents.join(', ') : 'no events'} · images in the page: up to ${tr.imgMax ?? 0} loading, all loaded ${ms(tr.marks.imgsDone)}${tr.imgSlow ? ` (last waited on: ${tr.imgSlow})` : ''} · Steam's switch inside: ${tr.steam ?? '?'}`;
 }
 function traceAppName(appId) {
     try {
