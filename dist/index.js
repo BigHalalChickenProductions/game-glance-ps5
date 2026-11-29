@@ -10392,7 +10392,7 @@ const EARLY_NAV_MS = 50;
 const decodedArt = new WeakSet();
 const decodingArt = new WeakSet();
 /** Game Glance PS5: the longest Home waits, fully drawn over the page, for the page's art before fading onto it. */
-const PAGE_WAIT_MAX_MS = 350;
+const PAGE_WAIT_MAX_MS = 900;
 function createOpenTransition(deps) {
     let running = false;
     let undoHome = null;
@@ -10602,7 +10602,9 @@ function createOpenTransition(deps) {
                 const go = () => {
                     if (!running)
                         return;
-                    safely('could not mark the open', () => deps.markOpen());
+                    // Game Glance PS5: opened exactly as "Fast" opens it (no arrival of its own, Steam's page switch
+                    // untouched): the page takes the controller as quickly as with Fast. The motion is only a picture
+                    // on top (the moving copy), which fades once the page under it has fully come in.
                     if (!navigate(path))
                         finish(true);
                 };
@@ -11875,7 +11877,7 @@ function controller() {
             // Home's game row, tabs and feed have left (or faded with the rest) by the hand-over: the copy goes without them.
             // At the page's ready the copy's text twins glide onto the page's text as measured (openHome.settleTwins).
             const look = c.intent.look;
-            const bridge = mountOpenBridge(c.root, steamEnterOffCss(), extras, live ? [] : ['.gh-recents', '.gh-tabs', '.gh-feed'], (copy) => {
+            const bridge = mountOpenBridge(c.root, live ? '' : steamEnterOffCss(), extras, live ? [] : ['.gh-recents', '.gh-tabs', '.gh-feed'], (copy) => {
                 settleTwins(copy, doc, pageTwinTargets(look));
             }, live);
             if (c.intent.look !== 'steam')
@@ -11950,10 +11952,11 @@ function controller() {
             const view = doc.defaultView;
             const top = cls(themeClasses().transition, 'TopLevelTransition');
             for (let el = img; el && view; el = el.parentElement) {
-                if (top && el.matches?.(top))
-                    break;
                 if (Number(view.getComputedStyle(el).opacity) < 0.99)
                     return false;
+                // Steam's route layer counts too (its own fade-in, left to run): checked, then no further.
+                if (top && el.matches?.(top))
+                    break;
             }
             if (c.intent.look === 'steam')
                 return true;
