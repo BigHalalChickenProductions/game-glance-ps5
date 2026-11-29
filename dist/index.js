@@ -14955,11 +14955,11 @@ function sheetTabsOffCss() {
     const tabs = pageTabsSection();
     return tabs ? `${tabs.selector} { display: none !important; }` : '';
 }
-function SheetItem({ focusable, className, onFocus, onActivate, children, setRef, style }) {
-    if (!focusable)
-        return SP_JSX.jsx("div", { className: className, style: style, children: children });
-    return SP_JSX.jsx(DFL.Focusable, { ref: setRef, className: className, style: style, focusClassName: "gs-focus", noFocusRing: true, onFocus: onFocus, onGamepadFocus: onFocus, onActivate: onActivate, onClick: onActivate, children: children });
+function SheetItem({ selected, className, onPick, children, style }) {
+    return SP_JSX.jsx("div", { className: `${className}${selected ? ' gs-focus' : ''}`, style: style, onClick: onPick, children: children });
 }
+/** Steam's A (gamepad button 1). */
+const GS_OK = 1;
 function GameSheet({ doc, game, overview, details, description, locale }) {
     const { gameSheet } = useSettings();
     const enabled = gameSheet !== false && !!doc;
@@ -14969,22 +14969,29 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
     const [focus, setFocus] = SP_REACT.useState({ row: 0, index: 0 });
     const [scrollY, setScrollY] = SP_REACT.useState(0);
     const back = SP_REACT.useRef(null);
-    const firstRef = SP_REACT.useRef(null);
-    const scrollRef = SP_REACT.useRef(null);
-    const rowRefs = SP_REACT.useRef([]);
-    const live = SP_REACT.useRef({ raised: false, view: null, row: 0 });
-    live.current = { raised, view, row: focus.row };
+    const rowRefs = SP_REACT.useRef({});
+    const remembered = SP_REACT.useRef({});
     const media = data?.store?.media ?? [];
     const community = data?.community ?? [];
     const icons = SP_REACT.useMemo(() => sheetAchievementIcons(details), [details]);
+    const ach = game.achievements;
+    // The rows and how many cards each has (the sheet's own controller map: Steam's focus never enters it).
     const rows = [];
     if (media.length)
-        rows.push('media');
-    rows.push('stuff');
+        rows.push({ id: 'media', count: media.length });
+    rows.push({ id: 'stuff', count: ach ? 3 : 2 });
     if (community.length)
-        rows.push('community');
-    rows.push('info');
-    const rowsKey = rows.join(',');
+        rows.push({ id: 'community', count: community.length });
+    rows.push({ id: 'info', count: 1 });
+    const activate = (row, index) => {
+        const id = rows[row]?.id;
+        if (id === 'media')
+            setView(index);
+        else if (id === 'community' && community[index]?.url)
+            DFL.Navigation.NavigateToExternalWeb(community[index].url);
+    };
+    const live = SP_REACT.useRef(null);
+    live.current = { raised, view, focus, rows, activate, mediaCount: media.length };
     const lower = SP_REACT.useCallback(() => {
         setRaised(false);
         setView(null);
@@ -14992,7 +14999,6 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         if (el?.isConnected)
             focusElement(el, 'the page');
     }, []);
-    // Down from the page's last row (where Steam's tabs were), Up from the sheet's first row, B, and the viewer's keys.
     SP_REACT.useEffect(() => {
         const win = doc?.defaultView;
         if (!enabled || !win)
@@ -15001,18 +15007,29 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
             e.preventDefault();
             e.stopImmediatePropagation();
         };
+        let okAt = 0;
+        const move = (row, index) => {
+            const now = live.current;
+            const r = Math.min(Math.max(0, row), now.rows.length - 1);
+            const count = now.rows[r]?.count ?? 1;
+            const i = Math.min(Math.max(0, index), count - 1);
+            if (r === now.focus.row && i === now.focus.index)
+                return;
+            remembered.current[now.focus.row] = now.focus.index;
+            setFocus({ row: r, index: i });
+            playNavSound('BasicNav');
+        };
         const onButton = (e) => {
             try {
                 const button = Number(e.detail?.button);
                 const now = live.current;
                 if (now.view !== null) {
-                    if (button === LEFT || button === RIGHT) {
-                        consume(e);
-                        setView((v) => (v === null ? v : Math.min(Math.max(0, v + (button === RIGHT ? 1 : -1)), Math.max(0, media.length - 1))));
-                    }
-                    else if (button === DPAD_UP || button === DPAD_DOWN) {
-                        consume(e);
-                    }
+                    // The viewer: Left/Right step, A or B closes; nothing reaches the page.
+                    consume(e);
+                    if (button === LEFT || button === RIGHT)
+                        setView((v) => (v === null ? v : Math.min(Math.max(0, v + (button === RIGHT ? 1 : -1)), Math.max(0, now.mediaCount - 1))));
+                    else if (button === GS_OK)
+                        setView(null);
                     return;
                 }
                 if (!now.raised) {
@@ -15031,69 +15048,98 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                     catch {
                         hasFeedback = false;
                     }
-                    const to = cardNavTarget(zone, button, selectableCards(doc).length > 0, hasFeedback);
-                    if (to !== 'tabs')
+                    if (cardNavTarget(zone, button, selectableCards(doc).length > 0, hasFeedback) !== 'tabs')
                         return;
                     consume(e);
                     back.current = target;
+                    remembered.current = {};
                     setFocus({ row: 0, index: 0 });
                     setScrollY(0);
                     setRaised(true);
                     playNavSound('BasicNav');
                     return;
                 }
-                if (button === DPAD_UP && now.row === 0) {
+                // Raised: every button is the sheet's (Steam's focus stays where it was, under the sheet).
+                const { row, index } = now.focus;
+                if (button === DPAD_UP) {
                     consume(e);
-                    lower();
+                    if (row === 0)
+                        lower();
+                    else
+                        move(row - 1, remembered.current[row - 1] ?? 0);
+                }
+                else if (button === DPAD_DOWN) {
+                    consume(e);
+                    move(row + 1, remembered.current[row + 1] ?? 0);
+                }
+                else if (button === LEFT || button === RIGHT) {
+                    consume(e);
+                    move(row, index + (button === RIGHT ? 1 : -1));
+                }
+                else if (button === GS_OK) {
+                    consume(e);
+                    okAt = Date.now();
+                    now.activate(row, index);
+                }
+                else if (button !== 2) {
+                    // Shoulders, triggers, X, Y and the rest do nothing while the sheet is up (B is handled below).
+                    consume(e);
                 }
             }
             catch (error) {
                 console.warn(`${LOG_PREFIX} game sheet: navigation failed`, error);
             }
         };
+        // A arrives as its own event too: under the sheet it must not press what Steam's focus is on.
+        const onOk = (e) => {
+            const now = live.current;
+            if (!now.raised && now.view === null)
+                return;
+            consume(e);
+            if (Date.now() - okAt < 150)
+                return;
+            okAt = Date.now();
+            if (now.view !== null)
+                setView(null);
+            else
+                now.activate(now.focus.row, now.focus.index);
+        };
         const onCancel = (e) => {
             const now = live.current;
             if (now.view !== null) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
+                consume(e);
                 setView(null);
             }
             else if (now.raised) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
+                consume(e);
                 lower();
             }
         };
         win.addEventListener('vgp_onbuttondown', onButton, true);
+        win.addEventListener('vgp_onok', onOk, true);
         win.addEventListener('vgp_oncancel', onCancel, true);
         return () => {
             win.removeEventListener('vgp_onbuttondown', onButton, true);
+            win.removeEventListener('vgp_onok', onOk, true);
             win.removeEventListener('vgp_oncancel', onCancel, true);
         };
-    }, [doc, enabled, media.length, lower]);
-    // Raised: the sheet's first card takes the controller.
+    }, [doc, enabled, lower]);
+    // The selected row comes up near the top of the screen.
     SP_REACT.useEffect(() => {
         if (!raised)
             return;
-        const el = firstRef.current;
-        if (el)
-            focusElement(el, 'the game sheet');
-    }, [raised]);
-    // The focused row comes up near the top; its card stays in view along the row.
-    const onItemFocus = (row, index) => {
-        setFocus({ row, index });
         try {
-            const sec = rowRefs.current[row];
+            const sec = rowRefs.current[rows[focus.row]?.id];
             if (sec)
                 setScrollY(Math.max(0, sec.offsetTop - (doc?.defaultView?.innerHeight ?? 800) * 0.09));
         }
         catch {
             // the sheet stays where it is
         }
-    };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [raised, focus.row]);
     const trackX = (row, count, itemW) => {
-        if (focus.row !== row)
-            return 0;
+        const at = focus.row === row ? focus.index : remembered.current[row] ?? 0;
         const vw = doc?.defaultView?.innerWidth ?? 1280;
         const u = Math.min(vw / 1280, (doc?.defaultView?.innerHeight ?? 800) / 800);
         const step = (itemW + 16) * u;
@@ -15101,21 +15147,17 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         const total = count * step - 16 * u;
         if (total <= room)
             return 0;
-        return Math.min(Math.max(0, focus.index * step - room * 0.3), total - room);
+        return Math.min(Math.max(0, at * step - room * 0.3), total - room);
     };
     if (!enabled)
         return null;
-    const f = raised;
-    let first = true;
-    const firstProps = () => {
-        if (!first)
-            return {};
-        first = false;
-        return { setRef: (el) => { firstRef.current = el; } };
+    const isSel = (r, i) => raised && focus.row === r && focus.index === i;
+    const pick = (r, i) => () => {
+        setFocus({ row: r, index: i });
+        activate(r, i);
     };
     const lastPlayed = Number(overview?.rt_last_time_played) || 0;
     const played = game.playedMinutes > 0 ? formatHours(minutesToHours(game.playedMinutes), locale) : '—';
-    const ach = game.achievements;
     const store = data?.store;
     const desc = description || store?.about || '';
     const tags = data?.tags?.length ? data.tags : store?.genres ?? [];
@@ -15125,36 +15167,34 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         store?.publishers?.length ? ['Publisher', store.publishers.join(', ')] : null,
         store?.released ? ['Released', store.released] : null,
     ].filter(Boolean);
-    const rowIndex = (id) => rows.indexOf(id);
-    const section = (id, title, body) => SP_JSX.jsxs("div", { className: "gs-section", ref: (el) => { rowRefs.current[rowIndex(id)] = el; }, children: [SP_JSX.jsx("div", { className: "gs-head", children: title }), body] }, id);
-    const track = (id, items, itemW) => SP_JSX.jsx("div", { className: "gs-row", children: SP_JSX.jsx(f ? DFL.Focusable : 'div', { className: "gs-track", ...(f ? { 'flow-children': 'row' } : {}), style: { transform: `translateX(${-trackX(rowIndex(id), items.length, itemW)}px)` }, children: items }) });
+    const section = (id, title, body) => SP_JSX.jsxs("div", { className: "gs-section", ref: (el) => { rowRefs.current[id] = el; }, children: [SP_JSX.jsx("div", { className: "gs-head", children: title }), body] }, id);
+    const track = (r, items, itemW) => SP_JSX.jsx("div", { className: "gs-row", children: SP_JSX.jsx("div", { className: "gs-track", style: { transform: `translateX(${-trackX(r, items.length, itemW)}px)` }, children: items }) });
     const viewItem = view !== null ? media[view] : null;
     return SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${raised ? ' gs-up' : ''}`, "aria-hidden": !raised, children: [
             SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (raised ? '\n' + sheetPageCss() : '') }),
             SP_JSX.jsx("div", { className: "gs-dim" }),
-            SP_JSX.jsx(f ? DFL.Focusable : 'div', { className: "gs-scroll", ref: scrollRef, ...(f ? { 'flow-children': 'column' } : {}), style: { '--gs-y': `${scrollY}px` }, children: rows.map((id) => {
-                    const r = rowIndex(id);
+            SP_JSX.jsx("div", { className: "gs-scroll", style: { '--gs-y': `${scrollY}px` }, children: rows.map(({ id }, r) => {
                     if (id === 'media')
-                        return section(id, 'Trailers & screenshots', track(id, media.map((m, i) => SP_JSX.jsxs(SheetItem, { focusable: f, ...(r === 0 && i === 0 ? firstProps() : {}), className: "gs-card gs-media", style: { backgroundImage: m.thumb ? `url("${m.thumb}")` : undefined }, onFocus: () => onItemFocus(r, i), onActivate: () => setView(i), children: [m.kind === 'video' && f && focus.row === r && focus.index === i && m.src && SP_JSX.jsx("video", { src: m.src, muted: true, autoPlay: true, loop: true, playsInline: true }), m.kind === 'video' && SP_JSX.jsx("div", { className: "gs-play-badge", children: "▶" })] }, i)), 400));
+                        return section(id, 'Trailers & screenshots', track(r, media.map((m, i) => SP_JSX.jsxs(SheetItem, { selected: isSel(r, i), className: "gs-card gs-media", style: { backgroundImage: m.thumb ? `url("${m.thumb}")` : undefined }, onPick: pick(r, i), children: [m.kind === 'video' && isSel(r, i) && m.src && SP_JSX.jsx("video", { src: m.src, muted: true, autoPlay: true, loop: true, playsInline: true }), m.kind === 'video' && SP_JSX.jsx("div", { className: "gs-play-badge", children: "▶" })] }, i)), 400));
                     if (id === 'stuff')
-                        return section(id, 'Your stuff', track(id, [
-                            SP_JSX.jsxs(SheetItem, { focusable: f, ...(r === 0 ? firstProps() : {}), className: "gs-card gs-stat", onFocus: () => onItemFocus(r, 0), children: [SP_JSX.jsx("div", { className: "gs-label", children: tr('played') }), SP_JSX.jsx("div", { className: "gs-value", children: played })] }, "played"),
-                            SP_JSX.jsxs(SheetItem, { focusable: f, className: "gs-card gs-stat", onFocus: () => onItemFocus(r, 1), children: [SP_JSX.jsx("div", { className: "gs-label", children: "Last played" }), SP_JSX.jsx("div", { className: "gs-value", style: { fontSize: 'calc(24 * var(--u))' }, children: lastPlayed > 0 ? formatLastPlayed(lastPlayed, Math.floor(Date.now() / 1000), locale) : '—' })] }, "last"),
-                            ach ? SP_JSX.jsxs(SheetItem, { focusable: f, className: "gs-card gs-ach", onFocus: () => onItemFocus(r, 2), children: [
+                        return section(id, 'Your stuff', track(r, [
+                            SP_JSX.jsxs(SheetItem, { selected: isSel(r, 0), className: "gs-card gs-stat", onPick: pick(r, 0), children: [SP_JSX.jsx("div", { className: "gs-label", children: tr('played') }), SP_JSX.jsx("div", { className: "gs-value", children: played })] }, "played"),
+                            SP_JSX.jsxs(SheetItem, { selected: isSel(r, 1), className: "gs-card gs-stat", onPick: pick(r, 1), children: [SP_JSX.jsx("div", { className: "gs-label", children: "Last played" }), SP_JSX.jsx("div", { className: "gs-value", style: { fontSize: 'calc(24 * var(--u))' }, children: lastPlayed > 0 ? formatLastPlayed(lastPlayed, Math.floor(Date.now() / 1000), locale) : '—' })] }, "last"),
+                            ach ? SP_JSX.jsxs(SheetItem, { selected: isSel(r, 2), className: "gs-card gs-ach", onPick: pick(r, 2), children: [
                                     SP_JSX.jsxs("div", { className: "gs-ach-top", children: [SP_JSX.jsx("div", { className: "gs-label", children: tr('achievements') }), SP_JSX.jsx("div", { className: "gs-value", style: { fontSize: 'calc(22 * var(--u))' }, children: `${ach.achieved} / ${ach.total}` })] }),
                                     SP_JSX.jsx("div", { className: "gs-bar", children: SP_JSX.jsx("div", { style: { width: `${Math.round((ach.achieved / Math.max(1, ach.total)) * 100)}%` } }) }),
                                     icons.length > 0 && SP_JSX.jsx("div", { className: "gs-icons", children: icons.map((a, i) => SP_JSX.jsx("div", { className: `gs-icon${a.done ? '' : ' gs-icon-off'}`, title: a.name, style: { backgroundImage: `url("${a.img}")` } }, i)) })] }, "ach") : null,
                         ].filter(Boolean), 230));
                     if (id === 'community')
-                        return section(id, 'Community', track(id, community.map((c, i) => SP_JSX.jsx(SheetItem, { focusable: f, ...(r === 0 && i === 0 ? firstProps() : {}), className: "gs-card gs-com", style: { backgroundImage: `url("${c.img}")` }, onFocus: () => onItemFocus(r, i), onActivate: () => { if (c.url) DFL.Navigation.NavigateToExternalWeb(c.url); }, children: (c.title || c.author || c.type) && SP_JSX.jsxs("div", { className: "gs-com-text", children: [SP_JSX.jsx("div", { className: "gs-com-title", children: c.title || c.type }), c.author && SP_JSX.jsx("div", { className: "gs-com-by", children: c.author })] }) }, i)), 300));
-                    return section(id, 'Game info', SP_JSX.jsx(f ? DFL.Focusable : 'div', { ...(f ? { 'flow-children': 'row' } : {}), children: SP_JSX.jsxs(SheetItem, { focusable: f, className: "gs-card gs-info", onFocus: () => onItemFocus(r, 0), children: [
-                                SP_JSX.jsx("div", { className: "gs-capsule", style: capsule.length ? { backgroundImage: capsule.map((u) => `url("${u.replace(/"/g, '%22')}")`).join(', ') } : undefined }),
-                                SP_JSX.jsxs("div", { className: "gs-info-body", children: [
-                                        desc && SP_JSX.jsx("p", { className: "gs-desc", children: desc }),
-                                        tags.length > 0 && SP_JSX.jsx("div", { className: "gs-tags", children: tags.map((t) => SP_JSX.jsx("span", { className: "gs-tag", children: t }, t)) }),
-                                        facts.length > 0 && SP_JSX.jsx("dl", { className: "gs-facts", children: facts.flatMap(([k, v]) => [SP_JSX.jsx("dt", { children: k }, `${k}t`), SP_JSX.jsx("dd", { children: v }, `${k}d`)]) })] })] }) }));
-                }) }, rowsKey),
-            viewItem && SP_JSX.jsxs("div", { className: "gs-view", children: [viewItem.kind === 'video' && viewItem.src ? SP_JSX.jsx("video", { src: viewItem.src, autoPlay: true, controls: false, loop: true, playsInline: true }, viewItem.src) : SP_JSX.jsx("img", { src: viewItem.full ?? viewItem.thumb, alt: "" }), SP_JSX.jsx("div", { className: "gs-view-count", children: `${view + 1} / ${media.length}  ·  ◀ ▶  ·  B` })] })
+                        return section(id, 'Community', track(r, community.map((c, i) => SP_JSX.jsx(SheetItem, { selected: isSel(r, i), className: "gs-card gs-com", style: { backgroundImage: `url("${c.img}")` }, onPick: pick(r, i), children: (c.title || c.author || c.type) && SP_JSX.jsxs("div", { className: "gs-com-text", children: [SP_JSX.jsx("div", { className: "gs-com-title", children: c.title || c.type }), c.author && SP_JSX.jsx("div", { className: "gs-com-by", children: c.author })] }) }, i)), 300));
+                    return section(id, 'Game info', SP_JSX.jsxs(SheetItem, { selected: isSel(r, 0), className: "gs-card gs-info", onPick: pick(r, 0), children: [
+                            SP_JSX.jsx("div", { className: "gs-capsule", style: capsule.length ? { backgroundImage: capsule.map((u) => `url("${u.replace(/"/g, '%22')}")`).join(', ') } : undefined }),
+                            SP_JSX.jsxs("div", { className: "gs-info-body", children: [
+                                    desc && SP_JSX.jsx("p", { className: "gs-desc", children: desc }),
+                                    tags.length > 0 && SP_JSX.jsx("div", { className: "gs-tags", children: tags.map((t) => SP_JSX.jsx("span", { className: "gs-tag", children: t }, t)) }),
+                                    facts.length > 0 && SP_JSX.jsx("dl", { className: "gs-facts", children: facts.flatMap(([k, v]) => [SP_JSX.jsx("dt", { children: k }, `${k}t`), SP_JSX.jsx("dd", { children: v }, `${k}d`)]) })] })] }));
+                }) }),
+            viewItem && SP_JSX.jsxs("div", { className: "gs-view", onClick: () => setView(null), children: [viewItem.kind === 'video' && viewItem.src ? SP_JSX.jsx("video", { src: viewItem.src, autoPlay: true, controls: false, loop: true, playsInline: true }, viewItem.src) : SP_JSX.jsx("img", { src: viewItem.full ?? viewItem.thumb, alt: "" }), SP_JSX.jsx("div", { className: "gs-view-count", children: `${view + 1} / ${media.length}  ·  ◀ ▶  ·  B` })] })
         ] }), doc.body);
 }
 function Hero({ overview, details, restyle, clean }) {
