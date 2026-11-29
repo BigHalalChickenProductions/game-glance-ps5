@@ -12349,12 +12349,81 @@ function describeSteamSwitch(layer) {
         return `unreadable (${error?.message ?? error})`;
     }
 }
+/** Steam's page switch above `layer` (a react-transition-group Transition): its fiber, or null. */
+function steamSwitchFiber(layer) {
+    try {
+        const key = Object.keys(layer).find((k) => k.startsWith('__reactFiber'));
+        let fiber = key ? layer[key] : null;
+        for (let depth = 0; fiber && depth < 14; depth++, fiber = fiber.return) {
+            const st = fiber.stateNode?.state;
+            if (st && typeof st === 'object' && 'status' in st && typeof fiber.memoizedProps?.addEndListener === 'function')
+                return fiber;
+        }
+    }
+    catch {
+        // none
+    }
+    return null;
+}
+/**
+ * Steam's page switch keeps the whole page deaf to buttons until its end listener says the fade is over; with Game Glance's
+ * page that word comes seconds after the fade really ended (open timings: fade over at 1.7 s, switch done at 3.6 s). So once
+ * Steam's own fade on the layer has finished (its enter-active class on, nothing running on the layer itself), end the
+ * switch the way its listener would have: the Transition's pending callback, which sets it entered.
+ */
+function finishSteamSwitch(el) {
+    const doc = el?.ownerDocument;
+    const view = doc?.defaultView;
+    const top = cls(themeClasses().transition, 'TopLevelTransition');
+    const enterActive = cls(themeClasses().transition, 'EnterActive');
+    const layer = top ? el.closest(top) : null;
+    if (!view || !layer || !enterActive)
+        return () => { };
+    const fiber = steamSwitchFiber(layer);
+    const inst = fiber?.stateNode;
+    if (!inst)
+        return () => { };
+    if (openTrace && !openTrace.done && openTrace.endListener === undefined) {
+        try {
+            openTrace.endListener = String(fiber.memoizedProps.addEndListener).replace(/\s+/g, ' ').slice(0, 220);
+        }
+        catch {
+            openTrace.endListener = '?';
+        }
+    }
+    const started = view.performance.now();
+    let activeSince = 0;
+    const timer = view.setInterval(() => {
+        try {
+            if (inst.state?.status !== 'entering' || view.performance.now() - started > 6000 || !layer.isConnected) {
+                view.clearInterval(timer);
+                return;
+            }
+            if (!layer.matches(enterActive)) {
+                activeSince = 0;
+                return;
+            }
+            activeSince ||= view.performance.now();
+            const running = typeof layer.getAnimations === 'function' ? layer.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'pending').length : 0;
+            if (running || view.performance.now() - activeSince < 80 || typeof inst.nextCallback !== 'function')
+                return;
+            view.clearInterval(timer);
+            inst.nextCallback();
+            if (openTrace && !openTrace.done)
+                openTrace.forcedAt = Date.now() - openTrace.t0;
+        }
+        catch {
+            view.clearInterval(timer);
+        }
+    }, 50);
+    return () => view.clearInterval(timer);
+}
 function describeOpenTrace(tr) {
     const ms = (v) => (v === undefined ? 'never' : `${(v / 1000).toFixed(2)}s`);
     const name = traceAppName(tr.appId);
     const from = tr.from === 'home' ? `from Home (${tr.style})` : 'not from Home';
     const presses = tr.presses.length ? tr.presses.slice(0, 5).map((p) => `${ms(p.at)} ${p.result}`).join(', ') : 'none';
-    return `${name} ${from}: page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes) · Steam's switch: ${tr.fade ?? '?'} · Steam's fade on its layer: ${tr.layerEvents?.length ? tr.layerEvents.join(', ') : 'no events'} · images in the page: up to ${tr.imgMax ?? 0} loading, all loaded ${ms(tr.marks.imgsDone)}${tr.imgSlow ? ` (last waited on: ${tr.imgSlow})` : ''} · Steam's switch inside: ${tr.steam ?? '?'}`;
+    return `${name} ${from}: page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes) · Steam's switch: ${tr.fade ?? '?'} · Steam's fade on its layer: ${tr.layerEvents?.length ? tr.layerEvents.join(', ') : 'no events'} · images in the page: up to ${tr.imgMax ?? 0} loading, all loaded ${ms(tr.marks.imgsDone)}${tr.imgSlow ? ` (last waited on: ${tr.imgSlow})` : ''} · we ended Steam's switch ${ms(tr.forcedAt)} · Steam's end listener: ${tr.endListener ?? '?'} · Steam's switch inside: ${tr.steam ?? '?'}`;
 }
 function traceAppName(appId) {
     try {
@@ -16169,6 +16238,8 @@ function Hero({ overview, details, restyle, clean }) {
         const doc = heroRef.current?.ownerDocument;
         if (doc && !(openTrace && !openTrace.done && openTrace.appId === game.appId))
             startOpenTrace(game.appId, 'other', doc);
+        // Game Glance PS5: the page answers buttons as soon as Steam's fade is over (finishSteamSwitch).
+        return finishSteamSwitch(heroRef.current);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     const [pageDoc, setPageDoc] = SP_REACT.useState(null);
