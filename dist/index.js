@@ -15129,9 +15129,44 @@ function playDash(video, mpdUrl, { height = 720, muted = false } = {}) {
     })();
     return stop;
 }
+/**
+ * Game Glance PS5: other music (ThemeDeck's player, which it shares as __themedeckSharedAudio) is paused while a trailer
+ * plays with sound, kept paused if ThemeDeck starts it again meanwhile, and resumed afterwards if it was playing.
+ */
+function holdOtherMusic() {
+    let paused = false;
+    const music = () => globalThis.__themedeckSharedAudio;
+    const tick = () => {
+        try {
+            const a = music();
+            if (a && !a.paused) {
+                a.pause();
+                paused = true;
+            }
+        }
+        catch {
+            // nothing to pause
+        }
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => {
+        clearInterval(timer);
+        try {
+            const a = music();
+            if (paused && a && a.paused && (a.currentSrc || a.src))
+                a.play().catch(() => undefined);
+        }
+        catch {
+            // stays paused
+        }
+    };
+}
 /** A store trailer: DASH through playDash, or a plain file when Steam still lists one. Loops. */
 function SheetVideo({ item, muted, height, className }) {
     const ref = SP_REACT.useRef(null);
+    // With sound: other music pauses while it plays.
+    SP_REACT.useEffect(() => (muted ? undefined : holdOtherMusic()), [muted]);
     SP_REACT.useEffect(() => {
         const video = ref.current;
         if (!video)
