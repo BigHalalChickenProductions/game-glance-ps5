@@ -15249,6 +15249,13 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
     const [scrollY, setScrollY] = SP_REACT.useState(0);
     const [panelY, setPanelY] = SP_REACT.useState(0);
     const [moreCommunity, setMoreCommunity] = SP_REACT.useState([]);
+    // The community grid loads on as it scrolls, a page at a time, until Steam has no more (as Steam's own).
+    const communityPaging = SP_REACT.useRef({ page: 1, loading: false, done: false });
+    const [communityLoading, setCommunityLoading] = SP_REACT.useState(false);
+    SP_REACT.useEffect(() => {
+        communityPaging.current = { page: 1, loading: false, done: false };
+        setMoreCommunity([]);
+    }, [game.appId]);
     const [achList, setAchList] = SP_REACT.useState(null);
     const back = SP_REACT.useRef(null);
     const rowRefs = SP_REACT.useRef({});
@@ -15275,6 +15282,27 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         if (c?.url)
             DFL.Navigation.NavigateToExternalWeb(c.url);
     };
+    const loadNextCommunity = () => {
+        const paging = communityPaging.current;
+        if (paging.loading || paging.done)
+            return;
+        paging.loading = true;
+        setCommunityLoading(true);
+        const page = paging.page + 1;
+        loadMoreCommunity(game.appId, [page]).then((items) => {
+            paging.loading = false;
+            paging.page = page;
+            setCommunityLoading(false);
+            setMoreCommunity((had) => {
+                const seen = new Set([...community, ...had].map((c) => c.img));
+                const fresh = items.filter((c) => !seen.has(c.img));
+                // A page with nothing new: Steam has no more.
+                if (!fresh.length)
+                    paging.done = true;
+                return fresh.length ? [...had, ...fresh] : had;
+            });
+        });
+    };
     const activate = (row, index) => {
         const id = rows[row]?.id;
         if (id === 'media')
@@ -15282,8 +15310,7 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         else if (id === 'community') {
             if (index >= community.length) {
                 setPanel({ kind: 'community', index: 0 });
-                if (!moreCommunity.length)
-                    loadMoreCommunity(game.appId, [2, 3]).then(setMoreCommunity);
+                loadNextCommunity();
             }
             else
                 openCommunity(index);
@@ -15483,6 +15510,12 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         if (!panel)
             setPanelY(0);
     }, [panel?.kind]);
+    // Near the end of the community grid (its last two rows): the next page.
+    SP_REACT.useEffect(() => {
+        if (panel?.kind === 'community' && panel.index >= allCommunity.length - GS_COLS.community * 2)
+            loadNextCommunity();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [panel?.kind, panel?.index, allCommunity.length]);
     const trackX = (row, count, itemW) => {
         const at = focus.row === row ? focus.index : remembered.current[row] ?? 0;
         const vw = doc?.defaultView?.innerWidth ?? 1280;
@@ -15532,14 +15565,15 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
         return SP_JSX.jsxs("div", { className: "gs-panel", children: [
                 SP_JSX.jsx("div", { className: "gs-panel-head", children: title }),
                 SP_JSX.jsx("div", { className: "gs-panel-scroll", style: { transform: `translateY(${-panelY}px)` }, children: panel.kind === 'community'
-                        ? SP_JSX.jsx("div", { className: "gs-grid", children: list.map((c, i) => communityCard(c, i === panel.index, () => { setPanel({ kind: 'community', index: i }); openCommunity(i); }, i, i === panel.index ? panelSel : undefined)) })
+                        ? SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("div", { className: "gs-grid", children: list.map((c, i) => communityCard(c, i === panel.index, () => { setPanel({ kind: 'community', index: i }); openCommunity(i); }, i, i === panel.index ? panelSel : undefined)) }),
+                                communityLoading && SP_JSX.jsx("div", { className: "gs-empty", style: { textAlign: 'center' }, children: "Loading more\u2026" })] })
                         : achList === null
                             ? SP_JSX.jsx("div", { className: "gs-empty", children: "Loading…" })
                             : SP_JSX.jsx("div", { className: "gs-achlist", children: list.map((a, i) => SP_JSX.jsxs("div", { ref: i === panel.index ? panelSel : undefined, className: `gs-card gs-achrow${a.done ? '' : ' gs-ach-locked'}${i === panel.index ? ' gs-focus' : ''}`, onClick: () => setPanel({ kind: 'achievements', index: i }), children: [
                                         SP_JSX.jsx("div", { className: "gs-achimg", style: a.img ? { backgroundImage: `url("${a.img}")` } : undefined }),
                                         SP_JSX.jsxs("div", { className: "gs-achtext", children: [SP_JSX.jsx("div", { className: "gs-achname", children: a.name }), a.desc && SP_JSX.jsx("div", { className: "gs-achdesc", children: a.desc }),
                                                 SP_JSX.jsx("div", { className: "gs-achmeta", children: [a.done ? (a.at > 0 ? `Unlocked ${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(a.at * 1000))}` : 'Unlocked') : 'Locked', a.pct !== null ? `${a.pct.toFixed(1)}% of players` : null].filter(Boolean).join('  ·  ') })] })] }, a.id || i)) }) }),
-                SP_JSX.jsx("div", { className: "gs-view-count", children: `${list.length ? panel.index + 1 : 0} / ${list.length}  ·  B` })] });
+                SP_JSX.jsx("div", { className: "gs-view-count", children: panel.kind === 'community' ? `${list.length ? panel.index + 1 : 0}  ·  B` : `${list.length ? panel.index + 1 : 0} / ${list.length}  ·  B` })] });
     };
     return SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${raised ? ' gs-up' : ''}`, "aria-hidden": !raised, children: [
             SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (raised ? '\n' + sheetPageCss() : '') }),
