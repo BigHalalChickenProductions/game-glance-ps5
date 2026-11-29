@@ -15067,14 +15067,20 @@ function backToTopSelector() {
 }
 /**
  * With the sheet in the page: the art stays where it is while the page scrolls over it (Steam's full-screen header kept
- * at the top: sticky), dimmed by --gs-dark as the sheet comes up; nothing of Steam's after the sheet (its empty grey
+ * at the top: its art held to the screen), darkened by a dim layer (--gs-dim) as the sheet comes up; nothing of Steam's after the sheet (its empty grey
  * footer) and no "back to top" button.
  */
 function sheetFlowCss() {
     const header = cls(themeClasses().header, 'TopCapsule');
+    const logo = cls(themeClasses().header, 'BoxSizer');
     const toTop = backToTopSelector();
+    const art = header ? `${header} > *${logo ? `:not(${logo})` : ''}` : '';
     return [
-        header ? `${header} { position: sticky !important; top: 0 !important; filter: brightness(var(--gs-dark, 1)); }` : '',
+        // The header block stays in the page (its height keeps the layout); what it draws is held to the screen.
+        art ? `${art}, ${header}::before, ${header}::after { position: fixed !important; }` : '',
+        art ? `${art} { top: 0 !important; left: 0 !important; width: 100vw !important; height: 100vh !important; }` : '',
+        header ? `${header}::after { inset: 0 !important; }` : '',
+        '.gs-art-dim { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; background: #000; opacity: var(--gs-dim, 0); pointer-events: none; }',
         '.gs-host ~ * { display: none !important; }',
         toTop ? `${toTop} { display: none !important; }` : '',
     ].join('\n');
@@ -15832,12 +15838,26 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
         let last = box.scrollTop;
         let swept = 0;
         const root = doc.documentElement;
+        // The darkening: a black layer over the held art, inside Steam's header (under the page's own parts).
+        let dim = null;
+        try {
+            const header = cls(themeClasses().header, 'TopCapsule');
+            const block = header ? doc.querySelector(header) : null;
+            if (block) {
+                dim = doc.createElement('div');
+                dim.className = 'gs-art-dim';
+                block.appendChild(dim);
+            }
+        }
+        catch {
+            dim = null;
+        }
         const shade = () => {
             try {
                 // The art darkens as the sheet comes up: full at the page's top, 35% once the sheet reaches the top.
                 const vh = doc.defaultView?.innerHeight ?? 800;
                 const p = Math.min(1, Math.max(0, (vh - host.getBoundingClientRect().top) / (vh * 0.85)));
-                root.style.setProperty('--gs-dark', String(Math.round((1 - 0.65 * p) * 1000) / 1000));
+                root.style.setProperty('--gs-dim', String(Math.round(0.65 * p * 1000) / 1000));
                 // Steam's "back to top" button by its label too (its class may be unknown): hidden.
                 if (Date.now() - swept > 400) {
                     swept = Date.now();
@@ -15876,7 +15896,8 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
         box.addEventListener('scroll', onScroll, { passive: true });
         return () => {
             box.removeEventListener('scroll', onScroll);
-            root.style.removeProperty('--gs-dark');
+            root.style.removeProperty('--gs-dim');
+            dim?.remove();
         };
     }, [enabled, host, pageScroller, doc]);
     // The selected row comes up near the top, its card into view along the row (both are real scrollers: touch drags them).
