@@ -6301,11 +6301,17 @@ function buildSteamEnterOffCss({ transition }) {
         return '';
     const exit = cls(transition, 'Exit');
     const exitActive = cls(transition, 'ExitActive');
+    // Game Glance PS5: Steam hands the controller to the new page only when its page switch reports finished (its fade's
+    // end). Switched off outright ("transition: none") that report never came and Steam waited out a long fallback: the
+    // ~2 s with no controller after opening from Home (the library, with Steam's fade intact, was quick). So the fade is
+    // not switched off but made 1 ms long, from a start (99%) no one can tell from the end: it ends, and reports, at once.
+    const quick = ' transition-duration: 1ms !important; transition-delay: 0s !important; animation-duration: 1ms !important; animation-delay: 0s !important; ';
     return [
-        rule$1([`${top}${enter}`, `${top}${enterActive}`], ' opacity: 1 !important; transform: none !important; transition: none !important; '),
-        // The page leaving (Home) is hidden at once: its exit animation drew it, offset, under the fading bridge. Only
-        // hidden: Steam unmounts it when that animation ends, so the animation itself must still run.
-        exit && exitActive ? rule$1([`${top}${exit}`, `${top}${exitActive}`], ' visibility: hidden !important; ') : '',
+        // Before the switch starts (Enter alone): 99% and in place; while it runs (Enter + EnterActive) Steam's own end values.
+        rule$1(`${top}${enter}:not(${enterActive})`, ` opacity: 0.99 !important; transform: none !important;${quick}`),
+        rule$1(`${top}${enterActive}`, ` transform: none !important;${quick}`),
+        // The page leaving (Home) is hidden at once, and its own exit (which Steam also waits for) takes 1 ms too.
+        exit && exitActive ? rule$1([`${top}${exit}`, `${top}${exitActive}`], ` visibility: hidden !important;${quick}`) : '',
     ].filter((r) => r.length > 0).join('\n');
 }
 /** What the page's "ready" check reads (styles/pageReady): Steam's hero image (not its blurred placeholder), our title block, Steam's Play row, and its focus there (gpfocus, or DOM focus alone for a page opened by a tap or a click). */
