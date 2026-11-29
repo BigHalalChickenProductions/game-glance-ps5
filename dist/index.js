@@ -3562,7 +3562,7 @@ function readScreensaverOptions(raw) {
 }
 
 const KEY$2 = 'settings';
-const DEFAULTS = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, statusAvatar: false, gameLogo: false, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', playButtonStyle: 'glass', homeDescription: 'glass', launchAnimation: true, backAnimation: true, openAnimation: 'smooth', homeGrayUninstalled: true, heroFit: 'fill', feedTabs: FEED_TABS_DEFAULT, screensaver: SCREENSAVER_DEFAULTS };
+const DEFAULTS = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, statusAvatar: false, gameLogo: false, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', playButtonStyle: 'glass', homeDescription: 'glass', launchAnimation: true, backAnimation: true, gameSheet: true, openAnimation: 'smooth', homeGrayUninstalled: true, heroFit: 'fill', feedTabs: FEED_TABS_DEFAULT, screensaver: SCREENSAVER_DEFAULTS };
 function createSettingsStore(kv) {
     let current = { ...DEFAULTS };
     let retained = {};
@@ -3593,6 +3593,7 @@ function createSettingsStore(kv) {
                 homeRowStyle: rowStyleOf(raw?.homeRowStyle),
                 playButtonStyle: raw?.playButtonStyle === 'colored' ? 'colored' : 'glass',
                 launchAnimation: raw?.launchAnimation !== false,
+                gameSheet: raw?.gameSheet !== false,
                 backAnimation: raw?.backAnimation !== false,
                 homeDescription: raw?.homeDescription === 'off' || raw?.homeDescription === 'plain' ? raw.homeDescription : 'glass',
                 openAnimation: raw?.openAnimation === 'fast' ? 'fast' : 'smooth',
@@ -3644,6 +3645,12 @@ function createSettingsStore(kv) {
             current = { ...current, openAnimation };
             emit();
             await persist({ openAnimation });
+        },
+        async setGameSheet(gameSheet) {
+            gameSheet = gameSheet !== false;
+            current = { ...current, gameSheet };
+            emit();
+            await persist({ gameSheet });
         },
         async setLaunchAnimation(launchAnimation) {
             launchAnimation = launchAnimation !== false;
@@ -4334,7 +4341,7 @@ const HERO_FIT_COPY = {
     fit: 'Shows the whole art at the top, with a blurred copy behind it.',
 };
 function SettingsPanel() {
-    const { enabled, autoPreload, spotlightHome, wishlistDeals, cleanPage, homeStatusBar, statusAvatar, gameLogo, homeRow, homeRowSort, homeRowStyle, playButtonStyle, homeDescription, launchAnimation, backAnimation, openAnimation, homeGrayUninstalled, heroFit, feedTabs, screensaver } = useSettings();
+    const { enabled, autoPreload, spotlightHome, wishlistDeals, cleanPage, homeStatusBar, statusAvatar, gameLogo, homeRow, homeRowSort, homeRowStyle, playButtonStyle, homeDescription, launchAnimation, backAnimation, gameSheet, openAnimation, homeGrayUninstalled, heroFit, feedTabs, screensaver } = useSettings();
     // Read when the panel opens, so a collection made since shows up.
     const collections = SP_REACT.useMemo(steamHomeCollections, []);
     const rowChosen = collections.some((c) => c.id === homeRow) ? homeRow : RECENT_ROW;
@@ -4391,7 +4398,7 @@ function SettingsPanel() {
         friends: (SP_JSX.jsx(DFL.ToggleField, { label: "Friends", description: "What your friends are playing, and what is trending among them.", checked: feedTabs.friends, onChange: (value) => settings.setFeedTab('friends', value) })),
         recommended: (SP_JSX.jsx(DFL.ToggleField, { label: "Recommended", description: "Games from your library to play next.", checked: feedTabs.recommended, onChange: (value) => settings.setFeedTab('recommended', value) })),
     };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "On: when a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "On: when a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game sheet", description: "On: Down from the bottom of a game's page raises a sheet with its trailers and screenshots, your stuff, community content and game info, in place of Steam's tabs. Off: Steam's tabs.", checked: gameSheet, onChange: (value) => settings.setGameSheet(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
                                 ? `${fetching.found} found so far. You can close this menu.`
                                 : 'Fills in times and descriptions for every installed game, about one per second.', onClick: () => (fetching.running ? fetchAll.stop() : void fetchAll.start()), children: fetching.running
                                 ? `Stop (${fetching.done} / ${fetching.total || '…'})`
@@ -14752,6 +14759,404 @@ function PageTweaks({ restyle }) {
     const { playButtonStyle } = useSettings();
     return SP_JSX.jsx("style", { children: pageTweaksCss(restyle, playButtonStyle !== 'colored') });
 }
+// ---- Game Glance PS5: the game sheet --------------------------------------------------------------------------------
+/**
+ * The game page's lower part, redone as a sheet like Home's feed: Down from the page's last row raises it over the
+ * darkened art (Up from its first row or B lowers it). It holds the store's trailers and screenshots, the player's own
+ * stuff (play time, last played, achievements), the community's top content and the game's info (square capsule art,
+ * description, tags, developer, publisher, release date). Steam's own tabs are hidden while it is on (settings gameSheet).
+ */
+const GS_SHEET_MS = 380;
+const GS_LOAD_DELAY_MS = 900;
+const sheetMemo = new Map();
+const sheetStrings = (list) => (Array.isArray(list) ? list.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()) : []);
+const sheetUrl = (u) => (typeof u === 'string' && u ? u.replace(/&amp;/g, '&') : null);
+function parseSheetStore(d) {
+    const media = [];
+    for (const m of Array.isArray(d?.movies) ? d.movies : []) {
+        const src = sheetUrl(m?.mp4?.max) ?? sheetUrl(m?.mp4?.['480']) ?? sheetUrl(m?.webm?.max) ?? sheetUrl(m?.webm?.['480']);
+        const thumb = sheetUrl(m?.thumbnail);
+        if (thumb || src)
+            media.push({ kind: 'video', thumb, src, full: thumb });
+    }
+    for (const s of Array.isArray(d?.screenshots) ? d.screenshots : []) {
+        const thumb = sheetUrl(s?.path_thumbnail);
+        if (thumb)
+            media.push({ kind: 'image', thumb, full: sheetUrl(s?.path_full) ?? thumb, src: null });
+    }
+    const date = d?.release_date?.date;
+    return {
+        media: media.slice(0, 30),
+        developers: sheetStrings(d?.developers),
+        publishers: sheetStrings(d?.publishers),
+        released: typeof date === 'string' ? date.trim() : '',
+        genres: Array.isArray(d?.genres) ? sheetStrings(d.genres.map((g) => g?.description)) : [],
+        about: typeof d?.short_description === 'string' ? htmlToText(d.short_description) : '',
+    };
+}
+function parseStoreTags(html) {
+    const out = [];
+    const re = /class="app_tag"[^>]*>([^<]+)</g;
+    let m;
+    while ((m = re.exec(html)) && out.length < 10) {
+        const tag = htmlToText(m[1]);
+        if (tag && tag !== '+' && !out.includes(tag))
+            out.push(tag);
+    }
+    return out;
+}
+function parseCommunity(html) {
+    const out = [];
+    for (const card of html.split(/<div[^>]*class="apphub_Card\b/).slice(1)) {
+        const img = (card.match(/<img[^>]*class="apphub_CardContent(?:Preview|Guide)Image[^"]*"[^>]*src="([^"]+)"/)
+            ?? card.match(/<img[^>]*src="([^"]+)"[^>]*class="apphub_CardContent(?:Preview|Guide)Image/))?.[1];
+        if (!img)
+            continue;
+        const url = (card.match(/data-modal-content-url="([^"]+)"/) ?? card.match(/ShowModalContent\(\s*'([^']+)'/)
+            ?? card.match(/href="(https:\/\/steamcommunity\.com\/(?:sharedfiles|workshop)\/filedetails\/\?id=\d+)/))?.[1];
+        const author = card.match(/apphub_CardContentAuthorName[^>]*>\s*<a[^>]*>([^<]+)</)?.[1];
+        const title = (card.match(/apphub_CardContentTitle[^>]*>([^<]+)</) ?? card.match(/workshopItemTitle[^>]*>([^<]+)</))?.[1];
+        const type = card.match(/apphub_CardContentType[^>]*>([^<]+)</)?.[1];
+        out.push({ img: sheetUrl(img), url: sheetUrl(url ?? null)?.replace(/[?&]insideModal=1/, '') ?? null, author: author ? htmlToText(author) : '', title: title ? htmlToText(title) : '', type: type ? htmlToText(type) : '' });
+        if (out.length >= 12)
+            break;
+    }
+    return out;
+}
+async function loadSheetData(appId, lang) {
+    const store = (async () => {
+        try {
+            const r = await fetchNoCors(`https://store.steampowered.com/api/appdetails?appids=${appId}&l=${encodeURIComponent(lang)}`);
+            if (r.status !== 200)
+                return null;
+            const entry = (await r.json())?.[String(appId)];
+            return entry?.success === true ? parseSheetStore(entry.data) : null;
+        }
+        catch {
+            return null;
+        }
+    })();
+    const tags = (async () => {
+        try {
+            const r = await fetchNoCors(`https://store.steampowered.com/app/${appId}/?l=english`, { headers: { Cookie: 'birthtime=0; lastagecheckage=1-0-1990; wants_mature_content=1; mature_content=1' } });
+            return r.status === 200 ? parseStoreTags(await r.text()) : [];
+        }
+        catch {
+            return [];
+        }
+    })();
+    const community = (async () => {
+        try {
+            const q = 'userreviewsoffset=0&p=1&workshopitemspage=1&readytouseitemspage=1&mtxitemspage=1&itemspage=1&screenshotspage=1&videospage=1&artpage=1&allguidepage=1&webguidepage=1&integeratedguidepage=1&discussionspage=1&numperpage=12&browsefilter=trend&l=english&appHubSubSection=1&filterLanguage=default&searchText=&maxInappropriateScore=50';
+            const r = await fetchNoCors(`https://steamcommunity.com/app/${appId}/homecontent/?${q}`);
+            return r.status === 200 ? parseCommunity(await r.text()) : [];
+        }
+        catch {
+            return [];
+        }
+    })();
+    const [s, t, c] = await Promise.all([store, tags, community]);
+    return { store: s, tags: t, community: c };
+}
+function useSheetData(appId, isShortcut, wanted) {
+    const [data, setData] = SP_REACT.useState(() => sheetMemo.get(appId) ?? null);
+    SP_REACT.useEffect(() => {
+        if (!wanted || isShortcut || !appId)
+            return undefined;
+        const known = sheetMemo.get(appId);
+        if (known) {
+            setData(known);
+            return undefined;
+        }
+        let live = true;
+        const timer = setTimeout(async () => {
+            const lang = await attempt('Steam language', () => getSteamLanguage(), 'english');
+            const loaded = await loadSheetData(appId, lang);
+            sheetMemo.set(appId, loaded);
+            while (sheetMemo.size > 24)
+                sheetMemo.delete(sheetMemo.keys().next().value);
+            if (live)
+                setData(loaded);
+        }, GS_LOAD_DELAY_MS);
+        return () => {
+            live = false;
+            clearTimeout(timer);
+        };
+    }, [appId, isShortcut, wanted]);
+    return data;
+}
+function sheetAchievementIcons(details) {
+    const a = details?.achievements;
+    const list = (key) => (Array.isArray(a?.[key]) ? a[key] : []);
+    const pick = (x, done) => (x && typeof x.strImage === 'string' && x.strImage ? { name: typeof x.strName === 'string' ? x.strName : '', img: x.strImage, done, at: Number(x.rtUnlocked) || 0 } : null);
+    const got = [...list('vecHighlight'), ...list('vecAchievedHidden')].map((x) => pick(x, true)).filter(Boolean).sort((p, q) => q.at - p.at);
+    const left = list('vecUnachieved').map((x) => pick(x, false)).filter(Boolean);
+    return [...got, ...left].slice(0, 12);
+}
+const GS_CSS = `
+.gs-root { position: fixed; inset: 0; z-index: 9000; pointer-events: none; --u: min(calc(100vw / 1280), calc(100vh / 800)); font-family: inherit; color: #fff; }
+.gs-dim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4,6,10,.55), rgba(4,6,10,.86) 45%, rgba(4,6,10,.94)); opacity: 0; transition: opacity ${GS_SHEET_MS}ms ease; }
+.gs-up .gs-dim { opacity: 1; }
+.gs-scroll { position: absolute; left: 0; right: 0; top: 0; padding: calc(72 * var(--u)) calc(56 * var(--u)) calc(120 * var(--u)); transform: translateY(100vh); opacity: 0;
+  transition: transform ${GS_SHEET_MS}ms cubic-bezier(.2,.8,.2,1), opacity ${GS_SHEET_MS}ms ease; will-change: transform; }
+.gs-up .gs-scroll { opacity: 1; transform: translateY(calc(var(--gs-y, 0px) * -1)); pointer-events: auto; }
+.gs-section { margin: 0 0 calc(34 * var(--u)); }
+.gs-head { font-size: calc(13 * var(--u)); font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.62); margin: 0 0 calc(12 * var(--u)); }
+.gs-row { position: relative; overflow: visible; }
+.gs-track { display: flex; gap: calc(16 * var(--u)); transition: transform 260ms cubic-bezier(.2,.8,.2,1); }
+.gs-card { position: relative; flex: 0 0 auto; border-radius: calc(14 * var(--u)); overflow: hidden; background: rgba(12,16,22,.38); border: 1px solid rgba(255,255,255,.12);
+  backdrop-filter: blur(16px); box-sizing: border-box; transition: transform 180ms ease, box-shadow 180ms ease; }
+.gs-card.gs-focus, .gs-card:focus-visible { transform: scale(1.04); box-shadow: 0 0 0 calc(2 * var(--u)) rgba(255,255,255,.92), 0 calc(14 * var(--u)) calc(40 * var(--u)) calc(-8 * var(--u)) rgba(0,0,0,.6); outline: none; }
+.gs-media { width: calc(400 * var(--u)); height: calc(225 * var(--u)); background-size: cover; background-position: center; }
+.gs-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gs-play-badge { position: absolute; left: calc(12 * var(--u)); bottom: calc(12 * var(--u)); width: calc(38 * var(--u)); height: calc(38 * var(--u)); border-radius: 999px;
+  background: rgba(12,16,22,.55); border: 1px solid rgba(255,255,255,.3); display: flex; align-items: center; justify-content: center; font-size: calc(15 * var(--u)); }
+.gs-stat { width: calc(230 * var(--u)); height: calc(150 * var(--u)); padding: calc(18 * var(--u)); display: flex; flex-direction: column; justify-content: space-between; }
+.gs-label { font-size: calc(12 * var(--u)); font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.62); }
+.gs-value { font-size: calc(30 * var(--u)); font-weight: 700; line-height: 1.1; }
+.gs-ach { width: calc(560 * var(--u)); height: calc(150 * var(--u)); padding: calc(18 * var(--u)); display: flex; flex-direction: column; gap: calc(10 * var(--u)); }
+.gs-ach-top { display: flex; align-items: baseline; justify-content: space-between; }
+.gs-bar { height: calc(6 * var(--u)); border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
+.gs-bar > div { height: 100%; background: #fff; border-radius: inherit; }
+.gs-icons { display: flex; gap: calc(8 * var(--u)); margin-top: auto; }
+.gs-icon { width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: calc(8 * var(--u)); background-size: cover; background-position: center; flex: 0 0 auto; }
+.gs-icon-off { filter: grayscale(1) brightness(.55); }
+.gs-com { width: calc(300 * var(--u)); height: calc(200 * var(--u)); background-size: cover; background-position: center; }
+.gs-com-text { position: absolute; left: 0; right: 0; bottom: 0; padding: calc(28 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)); background: linear-gradient(transparent, rgba(0,0,0,.78));
+  font-size: calc(13 * var(--u)); line-height: 1.3; }
+.gs-com-title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-com-by { color: rgba(255,255,255,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-info { display: flex; gap: calc(24 * var(--u)); padding: calc(22 * var(--u)); width: 100%; max-width: calc(1168 * var(--u)); }
+.gs-info.gs-focus { transform: none; }
+.gs-capsule { flex: 0 0 auto; width: calc(220 * var(--u)); height: calc(220 * var(--u)); border-radius: calc(14 * var(--u)); background-size: cover; background-position: center 30%; background-color: rgba(255,255,255,.06); }
+.gs-info-body { display: flex; flex-direction: column; gap: calc(14 * var(--u)); min-width: 0; }
+.gs-desc { margin: 0; font-size: calc(15 * var(--u)); line-height: 1.55; color: rgba(255,255,255,.9); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.gs-tags { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); }
+.gs-tag { padding: calc(5 * var(--u)) calc(12 * var(--u)); border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); font-size: calc(13 * var(--u)); }
+.gs-facts { display: grid; grid-template-columns: auto 1fr; gap: calc(6 * var(--u)) calc(18 * var(--u)); font-size: calc(14 * var(--u)); }
+.gs-facts dt { color: rgba(255,255,255,.55); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: calc(12 * var(--u)); align-self: center; }
+.gs-facts dd { margin: 0; }
+.gs-view { position: fixed; inset: 0; z-index: 9100; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; pointer-events: auto; }
+.gs-view img, .gs-view video { max-width: 92vw; max-height: 84vh; border-radius: calc(10 * var(--u)); box-shadow: 0 calc(20 * var(--u)) calc(60 * var(--u)) rgba(0,0,0,.6); }
+.gs-view-count { position: absolute; bottom: calc(24 * var(--u)); left: 0; right: 0; text-align: center; font-size: calc(13 * var(--u)); letter-spacing: .2em; color: rgba(255,255,255,.7); }
+`;
+/** What hides on the page while the sheet is up (the same parts as under the launch screen: everything with text). */
+function sheetPageCss() {
+    try {
+        const { hide } = launchSelectors();
+        return hide.length ? `${hide.join(', ')} { opacity: 0 !important; transition: opacity ${GS_SHEET_MS}ms ease !important; }` : '';
+    }
+    catch {
+        return '';
+    }
+}
+/** Steam's own tabs under the page, hidden while the sheet replaces them. */
+function sheetTabsOffCss() {
+    const tabs = pageTabsSection();
+    return tabs ? `${tabs.selector} { display: none !important; }` : '';
+}
+function SheetItem({ focusable, className, onFocus, onActivate, children, setRef, style }) {
+    if (!focusable)
+        return SP_JSX.jsx("div", { className: className, style: style, children: children });
+    return SP_JSX.jsx(DFL.Focusable, { ref: setRef, className: className, style: style, focusClassName: "gs-focus", noFocusRing: true, onFocus: onFocus, onGamepadFocus: onFocus, onActivate: onActivate, onClick: onActivate, children: children });
+}
+function GameSheet({ doc, game, overview, details, description, locale }) {
+    const { gameSheet } = useSettings();
+    const enabled = gameSheet !== false && !!doc;
+    const data = useSheetData(game.appId, game.isShortcut, enabled);
+    const [raised, setRaised] = SP_REACT.useState(false);
+    const [view, setView] = SP_REACT.useState(null);
+    const [focus, setFocus] = SP_REACT.useState({ row: 0, index: 0 });
+    const [scrollY, setScrollY] = SP_REACT.useState(0);
+    const back = SP_REACT.useRef(null);
+    const firstRef = SP_REACT.useRef(null);
+    const scrollRef = SP_REACT.useRef(null);
+    const rowRefs = SP_REACT.useRef([]);
+    const live = SP_REACT.useRef({ raised: false, view: null, row: 0 });
+    live.current = { raised, view, row: focus.row };
+    const media = data?.store?.media ?? [];
+    const community = data?.community ?? [];
+    const icons = SP_REACT.useMemo(() => sheetAchievementIcons(details), [details]);
+    const rows = [];
+    if (media.length)
+        rows.push('media');
+    rows.push('stuff');
+    if (community.length)
+        rows.push('community');
+    rows.push('info');
+    const rowsKey = rows.join(',');
+    const lower = SP_REACT.useCallback(() => {
+        setRaised(false);
+        setView(null);
+        const el = back.current;
+        if (el?.isConnected)
+            focusElement(el, 'the page');
+    }, []);
+    // Down from the page's last row (where Steam's tabs were), Up from the sheet's first row, B, and the viewer's keys.
+    SP_REACT.useEffect(() => {
+        const win = doc?.defaultView;
+        if (!enabled || !win)
+            return undefined;
+        const consume = (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        };
+        const onButton = (e) => {
+            try {
+                const button = Number(e.detail?.button);
+                const now = live.current;
+                if (now.view !== null) {
+                    if (button === LEFT || button === RIGHT) {
+                        consume(e);
+                        setView((v) => (v === null ? v : Math.min(Math.max(0, v + (button === RIGHT ? 1 : -1)), Math.max(0, media.length - 1))));
+                    }
+                    else if (button === DPAD_UP || button === DPAD_DOWN) {
+                        consume(e);
+                    }
+                    return;
+                }
+                if (!now.raised) {
+                    if (button !== DPAD_DOWN)
+                        return;
+                    const play = playRow$1();
+                    const feedback = pageFeedbackSelector();
+                    const target = asElement(e.target);
+                    const zone = cardZoneOf(target, { play, tabs: TABS$1, feedback });
+                    if (!zone || zone === 'tabs')
+                        return;
+                    let hasFeedback = false;
+                    try {
+                        hasFeedback = firstFeedbackControl(doc, feedback) !== null;
+                    }
+                    catch {
+                        hasFeedback = false;
+                    }
+                    const to = cardNavTarget(zone, button, selectableCards(doc).length > 0, hasFeedback);
+                    if (to !== 'tabs')
+                        return;
+                    consume(e);
+                    back.current = target;
+                    setFocus({ row: 0, index: 0 });
+                    setScrollY(0);
+                    setRaised(true);
+                    playNavSound('BasicNav');
+                    return;
+                }
+                if (button === DPAD_UP && now.row === 0) {
+                    consume(e);
+                    lower();
+                }
+            }
+            catch (error) {
+                console.warn(`${LOG_PREFIX} game sheet: navigation failed`, error);
+            }
+        };
+        const onCancel = (e) => {
+            const now = live.current;
+            if (now.view !== null) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                setView(null);
+            }
+            else if (now.raised) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                lower();
+            }
+        };
+        win.addEventListener('vgp_onbuttondown', onButton, true);
+        win.addEventListener('vgp_oncancel', onCancel, true);
+        return () => {
+            win.removeEventListener('vgp_onbuttondown', onButton, true);
+            win.removeEventListener('vgp_oncancel', onCancel, true);
+        };
+    }, [doc, enabled, media.length, lower]);
+    // Raised: the sheet's first card takes the controller.
+    SP_REACT.useEffect(() => {
+        if (!raised)
+            return;
+        const el = firstRef.current;
+        if (el)
+            focusElement(el, 'the game sheet');
+    }, [raised]);
+    // The focused row comes up near the top; its card stays in view along the row.
+    const onItemFocus = (row, index) => {
+        setFocus({ row, index });
+        try {
+            const sec = rowRefs.current[row];
+            if (sec)
+                setScrollY(Math.max(0, sec.offsetTop - (doc?.defaultView?.innerHeight ?? 800) * 0.09));
+        }
+        catch {
+            // the sheet stays where it is
+        }
+    };
+    const trackX = (row, count, itemW) => {
+        if (focus.row !== row)
+            return 0;
+        const vw = doc?.defaultView?.innerWidth ?? 1280;
+        const u = Math.min(vw / 1280, (doc?.defaultView?.innerHeight ?? 800) / 800);
+        const step = (itemW + 16) * u;
+        const room = vw - 112 * u;
+        const total = count * step - 16 * u;
+        if (total <= room)
+            return 0;
+        return Math.min(Math.max(0, focus.index * step - room * 0.3), total - room);
+    };
+    if (!enabled)
+        return null;
+    const f = raised;
+    let first = true;
+    const firstProps = () => {
+        if (!first)
+            return {};
+        first = false;
+        return { setRef: (el) => { firstRef.current = el; } };
+    };
+    const lastPlayed = Number(overview?.rt_last_time_played) || 0;
+    const played = game.playedMinutes > 0 ? formatHours(minutesToHours(game.playedMinutes), locale) : '—';
+    const ach = game.achievements;
+    const store = data?.store;
+    const desc = description || store?.about || '';
+    const tags = data?.tags?.length ? data.tags : store?.genres ?? [];
+    const capsule = capsuleUrls(game.appId, browserStores);
+    const facts = [
+        store?.developers?.length ? ['Developer', store.developers.join(', ')] : null,
+        store?.publishers?.length ? ['Publisher', store.publishers.join(', ')] : null,
+        store?.released ? ['Released', store.released] : null,
+    ].filter(Boolean);
+    const rowIndex = (id) => rows.indexOf(id);
+    const section = (id, title, body) => SP_JSX.jsxs("div", { className: "gs-section", ref: (el) => { rowRefs.current[rowIndex(id)] = el; }, children: [SP_JSX.jsx("div", { className: "gs-head", children: title }), body] }, id);
+    const track = (id, items, itemW) => SP_JSX.jsx("div", { className: "gs-row", children: SP_JSX.jsx(f ? DFL.Focusable : 'div', { className: "gs-track", ...(f ? { 'flow-children': 'row' } : {}), style: { transform: `translateX(${-trackX(rowIndex(id), items.length, itemW)}px)` }, children: items }) });
+    const viewItem = view !== null ? media[view] : null;
+    return SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${raised ? ' gs-up' : ''}`, "aria-hidden": !raised, children: [
+            SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (raised ? '\n' + sheetPageCss() : '') }),
+            SP_JSX.jsx("div", { className: "gs-dim" }),
+            SP_JSX.jsx(f ? DFL.Focusable : 'div', { className: "gs-scroll", ref: scrollRef, ...(f ? { 'flow-children': 'column' } : {}), style: { '--gs-y': `${scrollY}px` }, children: rows.map((id) => {
+                    const r = rowIndex(id);
+                    if (id === 'media')
+                        return section(id, 'Trailers & screenshots', track(id, media.map((m, i) => SP_JSX.jsxs(SheetItem, { focusable: f, ...(r === 0 && i === 0 ? firstProps() : {}), className: "gs-card gs-media", style: { backgroundImage: m.thumb ? `url("${m.thumb}")` : undefined }, onFocus: () => onItemFocus(r, i), onActivate: () => setView(i), children: [m.kind === 'video' && f && focus.row === r && focus.index === i && m.src && SP_JSX.jsx("video", { src: m.src, muted: true, autoPlay: true, loop: true, playsInline: true }), m.kind === 'video' && SP_JSX.jsx("div", { className: "gs-play-badge", children: "▶" })] }, i)), 400));
+                    if (id === 'stuff')
+                        return section(id, 'Your stuff', track(id, [
+                            SP_JSX.jsxs(SheetItem, { focusable: f, ...(r === 0 ? firstProps() : {}), className: "gs-card gs-stat", onFocus: () => onItemFocus(r, 0), children: [SP_JSX.jsx("div", { className: "gs-label", children: tr('played') }), SP_JSX.jsx("div", { className: "gs-value", children: played })] }, "played"),
+                            SP_JSX.jsxs(SheetItem, { focusable: f, className: "gs-card gs-stat", onFocus: () => onItemFocus(r, 1), children: [SP_JSX.jsx("div", { className: "gs-label", children: "Last played" }), SP_JSX.jsx("div", { className: "gs-value", style: { fontSize: 'calc(24 * var(--u))' }, children: lastPlayed > 0 ? formatLastPlayed(lastPlayed, Math.floor(Date.now() / 1000), locale) : '—' })] }, "last"),
+                            ach ? SP_JSX.jsxs(SheetItem, { focusable: f, className: "gs-card gs-ach", onFocus: () => onItemFocus(r, 2), children: [
+                                    SP_JSX.jsxs("div", { className: "gs-ach-top", children: [SP_JSX.jsx("div", { className: "gs-label", children: tr('achievements') }), SP_JSX.jsx("div", { className: "gs-value", style: { fontSize: 'calc(22 * var(--u))' }, children: `${ach.achieved} / ${ach.total}` })] }),
+                                    SP_JSX.jsx("div", { className: "gs-bar", children: SP_JSX.jsx("div", { style: { width: `${Math.round((ach.achieved / Math.max(1, ach.total)) * 100)}%` } }) }),
+                                    icons.length > 0 && SP_JSX.jsx("div", { className: "gs-icons", children: icons.map((a, i) => SP_JSX.jsx("div", { className: `gs-icon${a.done ? '' : ' gs-icon-off'}`, title: a.name, style: { backgroundImage: `url("${a.img}")` } }, i)) })] }, "ach") : null,
+                        ].filter(Boolean), 230));
+                    if (id === 'community')
+                        return section(id, 'Community', track(id, community.map((c, i) => SP_JSX.jsx(SheetItem, { focusable: f, ...(r === 0 && i === 0 ? firstProps() : {}), className: "gs-card gs-com", style: { backgroundImage: `url("${c.img}")` }, onFocus: () => onItemFocus(r, i), onActivate: () => { if (c.url) DFL.Navigation.NavigateToExternalWeb(c.url); }, children: (c.title || c.author || c.type) && SP_JSX.jsxs("div", { className: "gs-com-text", children: [SP_JSX.jsx("div", { className: "gs-com-title", children: c.title || c.type }), c.author && SP_JSX.jsx("div", { className: "gs-com-by", children: c.author })] }) }, i)), 300));
+                    return section(id, 'Game info', SP_JSX.jsx(f ? DFL.Focusable : 'div', { ...(f ? { 'flow-children': 'row' } : {}), children: SP_JSX.jsxs(SheetItem, { focusable: f, className: "gs-card gs-info", onFocus: () => onItemFocus(r, 0), children: [
+                                SP_JSX.jsx("div", { className: "gs-capsule", style: capsule.length ? { backgroundImage: capsule.map((u) => `url("${u.replace(/"/g, '%22')}")`).join(', ') } : undefined }),
+                                SP_JSX.jsxs("div", { className: "gs-info-body", children: [
+                                        desc && SP_JSX.jsx("p", { className: "gs-desc", children: desc }),
+                                        tags.length > 0 && SP_JSX.jsx("div", { className: "gs-tags", children: tags.map((t) => SP_JSX.jsx("span", { className: "gs-tag", children: t }, t)) }),
+                                        facts.length > 0 && SP_JSX.jsx("dl", { className: "gs-facts", children: facts.flatMap(([k, v]) => [SP_JSX.jsx("dt", { children: k }, `${k}t`), SP_JSX.jsx("dd", { children: v }, `${k}d`)]) })] })] }) }));
+                }) }, rowsKey),
+            viewItem && SP_JSX.jsxs("div", { className: "gs-view", children: [viewItem.kind === 'video' && viewItem.src ? SP_JSX.jsx("video", { src: viewItem.src, autoPlay: true, controls: false, loop: true, playsInline: true }, viewItem.src) : SP_JSX.jsx("img", { src: viewItem.full ?? viewItem.thumb, alt: "" }), SP_JSX.jsx("div", { className: "gs-view-count", children: `${view + 1} / ${media.length}  ·  ◀ ▶  ·  B` })] })
+        ] }), doc.body);
+}
 function Hero({ overview, details, restyle, clean }) {
     // Until Steam has loaded the game's details, the achievement counts Spotlight Home already knows (home/detailsMemo), so the
     // first frame is complete (the Clean panel no longer gains its Achievements column after the open transition's hand-over).
@@ -14841,7 +15246,7 @@ function Hero({ overview, details, restyle, clean }) {
     const cleanStyle = clean ? cleanCss() : '';
     const ringStyle = pageDoc?.defaultView ? ringCss(pageDoc.defaultView) : '';
     const eyebrow = restyle ? openedFrom?.eyebrow ?? lastPlayedEyebrow(overview, locale, launcher?.lastPlayed ?? null) : null;
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [restyle && statusBar && !launching && SP_JSX.jsx(GameStatusBar, {}), game.isShortcut && SP_JSX.jsx(UnifideckRowNav, {}), restyle && SP_JSX.jsx(PlayRowNav, {}), restyle && game.isShortcut && SP_JSX.jsx(UnifideckCloud, { appId: game.appId, installed: uniInstalled }), restyle && game.name !== '' && (SP_JSX.jsxs("div", { className: "gg-titleblock", children: [SP_JSX.jsx(GameTitle, { appId: game.appId, name: game.name, logo: gameLogo, className: "gg-title", logoClassName: "gg-logo", unit: pageUnit }), SP_JSX.jsx(GameMetadata, { doc: pageDoc, eyebrow: eyebrow }, game.appId)] })), SP_JSX.jsxs("div", { className: "gg-hero", ref: heroRef, children: [SP_JSX.jsx("style", { children: themeCss({ restyle, heroFit }) }), SP_JSX.jsx(PageTweaks, { restyle: restyle }), SP_JSX.jsx("style", { children: unifideckCss({ restyle }) }), ringStyle && SP_JSX.jsx("style", { children: ringStyle }), cleanStyle && SP_JSX.jsx("style", { children: cleanStyle }), launching && SP_JSX.jsx("style", { children: launchCss() }), launchAnimation !== false && SP_JSX.jsx("style", { children: launchOverlayOffCss() }), accent && SP_JSX.jsx("style", { children: accentCss(accent) }), fillCss && SP_JSX.jsx("style", { children: fillCss }), arrival && restyle && SP_JSX.jsx("style", { children: arrivingCss(clean ? 'clean' : 'spotlight', arrival.intent.mode, arrival.revealed, { cloud: arrival.intent.homeCloud === false, bars: arrival.intent.homeBars, desc: arrival.intent.homeDesc, hltb: arrival.intent.homeHltb, family: arrival.intent.homeFamily, missing: arrival.intent.homeMissing, size: arrival.intent.homeSize, uninstall: arrival.intent.homeUninstall === true }) }), source && (SP_JSX.jsx(GameSourcePill, { label: source, doc: pageDoc, appId: game.appId, active: restyle, children: restyle && SP_JSX.jsx(LibraryPill, { doc: pageDoc, appId: game.appId }) })), cleanStyle && SP_JSX.jsx(CleanInfo, { game: game, hltb: hltb, locale: locale, size: size }), !cleanStyle && (SP_JSX.jsxs(CardsRow, { selectable: restyle, children: [SP_JSX.jsx(InfoCard, { game: game, locale: locale, description: description, size: size, onPress: restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined }), SP_JSX.jsx(HltbCard, { result: hltb, playedMinutes: game.playedMinutes, locale: locale, restyle: restyle, onPress: restyle && hltbUrl(hltb) ? () => openHltbPage(hltb) : undefined })] })), SP_JSX.jsx("div", { className: "gg-more", "aria-hidden": "true", children: "\u2304" })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [restyle && game.appId !== 0 && SP_JSX.jsx(GameSheet, { doc: pageDoc, game: game, overview: overview, details: details, description: description, locale: locale }), restyle && statusBar && !launching && SP_JSX.jsx(GameStatusBar, {}), game.isShortcut && SP_JSX.jsx(UnifideckRowNav, {}), restyle && SP_JSX.jsx(PlayRowNav, {}), restyle && game.isShortcut && SP_JSX.jsx(UnifideckCloud, { appId: game.appId, installed: uniInstalled }), restyle && game.name !== '' && (SP_JSX.jsxs("div", { className: "gg-titleblock", children: [SP_JSX.jsx(GameTitle, { appId: game.appId, name: game.name, logo: gameLogo, className: "gg-title", logoClassName: "gg-logo", unit: pageUnit }), SP_JSX.jsx(GameMetadata, { doc: pageDoc, eyebrow: eyebrow }, game.appId)] })), SP_JSX.jsxs("div", { className: "gg-hero", ref: heroRef, children: [SP_JSX.jsx("style", { children: themeCss({ restyle, heroFit }) }), SP_JSX.jsx(PageTweaks, { restyle: restyle }), SP_JSX.jsx("style", { children: unifideckCss({ restyle }) }), ringStyle && SP_JSX.jsx("style", { children: ringStyle }), cleanStyle && SP_JSX.jsx("style", { children: cleanStyle }), launching && SP_JSX.jsx("style", { children: launchCss() }), launchAnimation !== false && SP_JSX.jsx("style", { children: launchOverlayOffCss() }), accent && SP_JSX.jsx("style", { children: accentCss(accent) }), fillCss && SP_JSX.jsx("style", { children: fillCss }), arrival && restyle && SP_JSX.jsx("style", { children: arrivingCss(clean ? 'clean' : 'spotlight', arrival.intent.mode, arrival.revealed, { cloud: arrival.intent.homeCloud === false, bars: arrival.intent.homeBars, desc: arrival.intent.homeDesc, hltb: arrival.intent.homeHltb, family: arrival.intent.homeFamily, missing: arrival.intent.homeMissing, size: arrival.intent.homeSize, uninstall: arrival.intent.homeUninstall === true }) }), source && (SP_JSX.jsx(GameSourcePill, { label: source, doc: pageDoc, appId: game.appId, active: restyle, children: restyle && SP_JSX.jsx(LibraryPill, { doc: pageDoc, appId: game.appId }) })), cleanStyle && SP_JSX.jsx(CleanInfo, { game: game, hltb: hltb, locale: locale, size: size }), !cleanStyle && (SP_JSX.jsxs(CardsRow, { selectable: restyle, children: [SP_JSX.jsx(InfoCard, { game: game, locale: locale, description: description, size: size, onPress: restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined }), SP_JSX.jsx(HltbCard, { result: hltb, playedMinutes: game.playedMinutes, locale: locale, restyle: restyle, onPress: restyle && hltbUrl(hltb) ? () => openHltbPage(hltb) : undefined })] })), SP_JSX.jsx("div", { className: "gg-more", "aria-hidden": "true", children: "\u2304" })] })] }));
 }
 function GameHero(props) {
     const settings = useSettings();
