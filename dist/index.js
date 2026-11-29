@@ -10605,6 +10605,8 @@ function createOpenTransition(deps) {
                     // Game Glance PS5: opened exactly as "Fast" opens it (no arrival of its own, Steam's page switch
                     // untouched): the page takes the controller as quickly as with Fast. The motion is only a picture
                     // on top (the moving copy), which fades once the page under it has fully come in.
+                    if (openTrace && !openTrace.done)
+                        openTrace.marks.nav ??= Date.now() - openTrace.t0;
                     if (!navigate(path))
                         finish(true);
                 };
@@ -12245,8 +12247,11 @@ function startOpenTrace(appId, from, doc, home = null) {
                 tr.longest = Math.round(gap);
                 tr.longestAt = at();
             }
-            if (gap > 100)
+            if (gap > 100) {
                 tr.freezes++;
+                if ((tr.freezeList ??= []).length < 8)
+                    tr.freezeList.push(`${Math.round(gap)}ms@${((at() - gap) / 1000).toFixed(2)}`);
+            }
             try {
                 if (!pageLayer) {
                     const hero = doc.querySelector('.gg-hero');
@@ -12423,7 +12428,7 @@ function describeOpenTrace(tr) {
     const name = traceAppName(tr.appId);
     const from = tr.from === 'home' ? `from Home (${tr.style})` : 'not from Home';
     const presses = tr.presses.length ? tr.presses.slice(0, 5).map((p) => `${ms(p.at)} ${p.result}`).join(', ') : 'none';
-    return `${name} ${from}: page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes) · Steam's switch: ${tr.fade ?? '?'} · Steam's fade on its layer: ${tr.layerEvents?.length ? tr.layerEvents.join(', ') : 'no events'} · images in the page: up to ${tr.imgMax ?? 0} loading, all loaded ${ms(tr.marks.imgsDone)}${tr.imgSlow ? ` (last waited on: ${tr.imgSlow})` : ''} · we ended Steam's switch ${ms(tr.forcedAt)} · Steam's end listener: ${tr.endListener ?? '?'} · Steam's switch inside: ${tr.steam ?? '?'}`;
+    return `${name} ${from}: asked Steam ${ms(tr.marks.nav)} · page built from ${ms(tr.marks.heroRender)} in ${tr.heroBuild ?? '?'} ms${tr.sheetWasReady ? ' (sheet cached)' : ''} · freezes ${tr.freezeList?.join(' ') ?? 'none'} · page ${ms(tr.marks.page)} · Home gone ${ms(tr.marks.homeGone)} · Steam switch done ${ms(tr.marks.switchDone)} · controller on page ${ms(tr.marks.focus)} · presses: ${presses} · longest freeze ${tr.longest} ms at ${ms(tr.longestAt)} (${tr.freezes} freezes) · Steam's switch: ${tr.fade ?? '?'} · Steam's fade on its layer: ${tr.layerEvents?.length ? tr.layerEvents.join(', ') : 'no events'} · images in the page: up to ${tr.imgMax ?? 0} loading, all loaded ${ms(tr.marks.imgsDone)}${tr.imgSlow ? ` (last waited on: ${tr.imgSlow})` : ''} · we ended Steam's switch ${ms(tr.forcedAt)} · Steam's end listener: ${tr.endListener ?? '?'} · Steam's switch inside: ${tr.steam ?? '?'}`;
 }
 function traceAppName(appId) {
     try {
@@ -16190,6 +16195,17 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
         ] }), doc.body);
 }
 function Hero({ overview, details, restyle, clean }) {
+    // Game Glance PS5: open timings, how long building this page takes.
+    const renderStart = performance.now();
+    const firstRender = SP_REACT.useRef(true);
+    SP_REACT.useLayoutEffect(() => {
+        if (firstRender.current && openTrace && !openTrace.done) {
+            openTrace.marks.heroRender ??= Date.now() - openTrace.t0 - Math.round(performance.now() - renderStart);
+            openTrace.heroBuild ??= Math.round(performance.now() - renderStart);
+            openTrace.sheetWasReady = sheetMemo.has(overview?.appid);
+        }
+        firstRender.current = false;
+    });
     // Until Steam has loaded the game's details, the achievement counts Spotlight Home already knows (home/detailsMemo), so the
     // first frame is complete (the Clean panel no longer gains its Achievements column after the open transition's hand-over).
     const steamGame = withKnownAchievements(readGameInfo(overview, details));
@@ -16233,6 +16249,14 @@ function Hero({ overview, details, restyle, clean }) {
     const unifideckSize = useUnifideckSize(game.appId, game.isShortcut && typeof uniInstalled === 'boolean', uniInstalled === true, restyle);
     // Unifideck's own word for the size item, read from its hidden row in this page (its plugin does the translating).
     const heroRef = SP_REACT.useRef(null);
+    // Game Glance PS5: the game sheet (under the page) is built only once the page has opened and answers buttons; building
+    // its rows of images with the page held the page's first frame (and the controller) back.
+    const [sheetReady, setSheetReady] = SP_REACT.useState(false);
+    SP_REACT.useEffect(() => {
+        setSheetReady(false);
+        const timer = setTimeout(() => setSheetReady(true), 1400);
+        return () => clearTimeout(timer);
+    }, [game.appId]);
     // Game Glance PS5: a page opened another way (the library) is timed too, from its appearing (open timings).
     SP_REACT.useEffect(() => {
         const doc = heroRef.current?.ownerDocument;
@@ -16287,7 +16311,7 @@ function Hero({ overview, details, restyle, clean }) {
     const cleanStyle = clean ? cleanCss() : '';
     const ringStyle = pageDoc?.defaultView ? ringCss(pageDoc.defaultView) : '';
     const eyebrow = restyle ? openedFrom?.eyebrow ?? lastPlayedEyebrow(overview, locale, launcher?.lastPlayed ?? null) : null;
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [restyle && game.appId !== 0 && SP_JSX.jsx(GameSheet, { doc: pageDoc, game: game, overview: overview, details: details, description: description, locale: locale, hltb: hltb }), restyle && statusBar && !launching && SP_JSX.jsx(GameStatusBar, {}), game.isShortcut && SP_JSX.jsx(UnifideckRowNav, {}), restyle && SP_JSX.jsx(PlayRowNav, {}), restyle && game.isShortcut && SP_JSX.jsx(UnifideckCloud, { appId: game.appId, installed: uniInstalled }), restyle && game.name !== '' && (SP_JSX.jsxs("div", { className: "gg-titleblock", children: [SP_JSX.jsx(GameTitle, { appId: game.appId, name: game.name, logo: gameLogo, className: "gg-title", logoClassName: "gg-logo", unit: pageUnit }), SP_JSX.jsx(GameMetadata, { doc: pageDoc, eyebrow: eyebrow }, game.appId)] })), SP_JSX.jsxs("div", { className: "gg-hero", ref: heroRef, children: [SP_JSX.jsx("style", { children: themeCss({ restyle, heroFit }) }), SP_JSX.jsx(PageTweaks, { restyle: restyle }), SP_JSX.jsx("style", { children: unifideckCss({ restyle }) }), ringStyle && SP_JSX.jsx("style", { children: ringStyle }), cleanStyle && SP_JSX.jsx("style", { children: cleanStyle }), launching && SP_JSX.jsx("style", { children: launchCss() }), launchAnimation !== false && SP_JSX.jsx("style", { children: launchOverlayOffCss() }), accent && SP_JSX.jsx("style", { children: accentCss(accent) }), fillCss && SP_JSX.jsx("style", { children: fillCss }), arrival && restyle && SP_JSX.jsx("style", { children: arrivingCss(clean ? 'clean' : 'spotlight', arrival.intent.mode, arrival.revealed, { cloud: arrival.intent.homeCloud === false, bars: arrival.intent.homeBars, desc: arrival.intent.homeDesc, hltb: arrival.intent.homeHltb, family: arrival.intent.homeFamily, missing: arrival.intent.homeMissing, size: arrival.intent.homeSize, uninstall: arrival.intent.homeUninstall === true }) }), source && (SP_JSX.jsx(GameSourcePill, { label: source, doc: pageDoc, appId: game.appId, active: restyle, children: restyle && SP_JSX.jsx(LibraryPill, { doc: pageDoc, appId: game.appId }) })), cleanStyle && SP_JSX.jsx(CleanInfo, { game: game, hltb: hltb, locale: locale, size: size }), !cleanStyle && (SP_JSX.jsxs(CardsRow, { selectable: restyle, children: [SP_JSX.jsx(InfoCard, { game: game, locale: locale, description: description, size: size, onPress: restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined }), SP_JSX.jsx(HltbCard, { result: hltb, playedMinutes: game.playedMinutes, locale: locale, restyle: restyle, onPress: restyle && hltbUrl(hltb) ? () => openHltbPage(hltb) : undefined })] })), SP_JSX.jsx("div", { className: "gg-more", "aria-hidden": "true", children: "\u2304" })] })] }));
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [restyle && sheetReady && game.appId !== 0 && SP_JSX.jsx(GameSheet, { doc: pageDoc, game: game, overview: overview, details: details, description: description, locale: locale, hltb: hltb }), restyle && statusBar && !launching && SP_JSX.jsx(GameStatusBar, {}), game.isShortcut && SP_JSX.jsx(UnifideckRowNav, {}), restyle && SP_JSX.jsx(PlayRowNav, {}), restyle && game.isShortcut && SP_JSX.jsx(UnifideckCloud, { appId: game.appId, installed: uniInstalled }), restyle && game.name !== '' && (SP_JSX.jsxs("div", { className: "gg-titleblock", children: [SP_JSX.jsx(GameTitle, { appId: game.appId, name: game.name, logo: gameLogo, className: "gg-title", logoClassName: "gg-logo", unit: pageUnit }), SP_JSX.jsx(GameMetadata, { doc: pageDoc, eyebrow: eyebrow }, game.appId)] })), SP_JSX.jsxs("div", { className: "gg-hero", ref: heroRef, children: [SP_JSX.jsx("style", { children: themeCss({ restyle, heroFit }) }), SP_JSX.jsx(PageTweaks, { restyle: restyle }), SP_JSX.jsx("style", { children: unifideckCss({ restyle }) }), ringStyle && SP_JSX.jsx("style", { children: ringStyle }), cleanStyle && SP_JSX.jsx("style", { children: cleanStyle }), launching && SP_JSX.jsx("style", { children: launchCss() }), launchAnimation !== false && SP_JSX.jsx("style", { children: launchOverlayOffCss() }), accent && SP_JSX.jsx("style", { children: accentCss(accent) }), fillCss && SP_JSX.jsx("style", { children: fillCss }), arrival && restyle && SP_JSX.jsx("style", { children: arrivingCss(clean ? 'clean' : 'spotlight', arrival.intent.mode, arrival.revealed, { cloud: arrival.intent.homeCloud === false, bars: arrival.intent.homeBars, desc: arrival.intent.homeDesc, hltb: arrival.intent.homeHltb, family: arrival.intent.homeFamily, missing: arrival.intent.homeMissing, size: arrival.intent.homeSize, uninstall: arrival.intent.homeUninstall === true }) }), source && (SP_JSX.jsx(GameSourcePill, { label: source, doc: pageDoc, appId: game.appId, active: restyle, children: restyle && SP_JSX.jsx(LibraryPill, { doc: pageDoc, appId: game.appId }) })), cleanStyle && SP_JSX.jsx(CleanInfo, { game: game, hltb: hltb, locale: locale, size: size }), !cleanStyle && (SP_JSX.jsxs(CardsRow, { selectable: restyle, children: [SP_JSX.jsx(InfoCard, { game: game, locale: locale, description: description, size: size, onPress: restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined }), SP_JSX.jsx(HltbCard, { result: hltb, playedMinutes: game.playedMinutes, locale: locale, restyle: restyle, onPress: restyle && hltbUrl(hltb) ? () => openHltbPage(hltb) : undefined })] })), SP_JSX.jsx("div", { className: "gg-more", "aria-hidden": "true", children: "\u2304" })] })] }));
 }
 function GameHero(props) {
     const settings = useSettings();
