@@ -14955,7 +14955,7 @@ const GS_CSS = `
 .gs-scroll::-webkit-scrollbar, .gs-track::-webkit-scrollbar, .gs-panel-scroll::-webkit-scrollbar { display: none; }
 .gs-host { display: block; }
 .gs-flow { --u: min(calc(100vw / 1280), calc(100vh / 800)); position: relative; color: #fff; margin-top: calc(24 * var(--u));
-  background: linear-gradient(180deg, rgba(4,6,10,0), rgba(4,6,10,.82) calc(160 * var(--u)), rgba(4,6,10,.94) calc(420 * var(--u)), rgba(4,6,10,.96)); }
+  background: linear-gradient(180deg, rgba(4,6,10,0), rgba(4,6,10,.25) calc(220 * var(--u)), rgba(4,6,10,.35)); }
 .gs-flow-body { padding: calc(90 * var(--u)) calc(56 * var(--u)) calc(160 * var(--u)); overflow: hidden; }
 .gs-close { position: absolute; top: calc(18 * var(--u)); right: calc(22 * var(--u)); z-index: 9200; width: calc(40 * var(--u)); height: calc(40 * var(--u)); border-radius: 999px; pointer-events: auto;
   display: flex; align-items: center; justify-content: center; font-size: calc(17 * var(--u)); color: #fff; background: rgba(12,16,22,.55); border: 1px solid rgba(255,255,255,.25); }
@@ -15047,6 +15047,37 @@ function sheetPageCss() {
     catch {
         return '';
     }
+}
+/** Steam's "back to top" button's classes, from any of its style modules (looked up once). */
+let toTopSelectorMemo;
+function backToTopSelector() {
+    if (toTopSelectorMemo !== undefined)
+        return toTopSelectorMemo;
+    toTopSelectorMemo = '';
+    try {
+        const re = /^(?:BackToTop|ScrollToTop|ToTopButton|ReturnToTop)/i;
+        const m = safeFind((mod) => mod && typeof mod === 'object' && Object.keys(mod).some((k) => re.test(k) && typeof mod[k] === 'string'));
+        if (m)
+            toTopSelectorMemo = Object.keys(m).filter((k) => re.test(k) && typeof m[k] === 'string').map((k) => `.${m[k].split(' ')[0]}`).join(', ');
+    }
+    catch {
+        toTopSelectorMemo = '';
+    }
+    return toTopSelectorMemo;
+}
+/**
+ * With the sheet in the page: the art stays where it is while the page scrolls over it (Steam's full-screen header kept
+ * at the top: sticky), dimmed by --gs-dark as the sheet comes up; nothing of Steam's after the sheet (its empty grey
+ * footer) and no "back to top" button.
+ */
+function sheetFlowCss() {
+    const header = cls(themeClasses().header, 'TopCapsule');
+    const toTop = backToTopSelector();
+    return [
+        header ? `${header} { position: sticky !important; top: 0 !important; filter: brightness(var(--gs-dark, 1)); }` : '',
+        '.gs-host ~ * { display: none !important; }',
+        toTop ? `${toTop} { display: none !important; }` : '',
+    ].join('\n');
 }
 /** Steam's own tabs under the page, hidden while the sheet replaces them. */
 function sheetTabsOffCss() {
@@ -15799,7 +15830,31 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
             return undefined;
         // Only the player's own scrolling back up counts (not the page scrolling down into the sheet for the controller).
         let last = box.scrollTop;
+        let swept = 0;
+        const root = doc.documentElement;
+        const shade = () => {
+            try {
+                // The art darkens as the sheet comes up: full at the page's top, 35% once the sheet reaches the top.
+                const vh = doc.defaultView?.innerHeight ?? 800;
+                const p = Math.min(1, Math.max(0, (vh - host.getBoundingClientRect().top) / (vh * 0.85)));
+                root.style.setProperty('--gs-dark', String(Math.round((1 - 0.65 * p) * 1000) / 1000));
+                // Steam's "back to top" button by its label too (its class may be unknown): hidden.
+                if (Date.now() - swept > 400) {
+                    swept = Date.now();
+                    for (const el of doc.querySelectorAll('button, [role="button"]')) {
+                        const text = (el.textContent ?? '').trim().toLowerCase();
+                        if ((text === 'back to top' || text === 'scroll to top') && el.style.display !== 'none')
+                            el.style.display = 'none';
+                    }
+                }
+            }
+            catch {
+                // the art as it is
+            }
+        };
+        shade();
         const onScroll = () => {
+            shade();
             try {
                 const now = box.scrollTop;
                 const goingUp = now < last - 1;
@@ -15819,7 +15874,10 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
             }
         };
         box.addEventListener('scroll', onScroll, { passive: true });
-        return () => box.removeEventListener('scroll', onScroll);
+        return () => {
+            box.removeEventListener('scroll', onScroll);
+            root.style.removeProperty('--gs-dark');
+        };
     }, [enabled, host, pageScroller, doc]);
     // The selected row comes up near the top, its card into view along the row (both are real scrollers: touch drags them).
     const steered = SP_REACT.useRef(false);
@@ -15980,7 +16038,7 @@ function GameSheet({ doc, game, overview, details, description, locale, hltb }) 
     const overlayUp = raised && !flow;
     return SP_JSX.jsxs(SP_JSX.Fragment, { children: [
             SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${overlayUp ? ' gs-up' : ''}`, "aria-hidden": !overlayUp && !panel, children: [
-                    SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (overlayUp ? '\n' + sheetPageCss() : '') }),
+                    SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (flow ? '\n' + sheetFlowCss() : '') + (overlayUp ? '\n' + sheetPageCss() : '') }),
                     !flow && SP_JSX.jsx("div", { className: "gs-dim" }),
                     !flow && SP_JSX.jsx("div", { className: "gs-slide", children: SP_JSX.jsx("div", { className: "gs-scroll", ref: scrollRef, children: content }) }),
                     overlayUp && !panel && SP_JSX.jsx("div", { className: "gs-close", onClick: lower, children: "\u2715" }),
