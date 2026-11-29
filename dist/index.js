@@ -9271,7 +9271,7 @@ function launchOverlayOffCss() {
 /** The launch animation's timings, ms. */
 const LAUNCH_SHOW = { move: 800, dim: 700, out: 350 };
 /** The word under the logo while a game starts. */
-const LAUNCH_WORD = 'LAUNCHING';
+const LAUNCH_WORD = 'Launching';
 const LAUNCH_EASE = 'cubic-bezier(.22,.8,.2,1)';
 /**
  * Game Glance PS5's launch animation, drawn in the page's document over everything: the art darkens and the game's
@@ -9347,16 +9347,22 @@ function startLaunchShow(doc) {
             layer.dataset.to = `translate(${fx - start.x}px, ${fy - start.y}px) scale(${scale})`;
             layer.dataset.below = String(fy + fh);
         }
-        // "LAUNCHING", white, under the logo (or the middle): fades in as the logo lands, then breathes gently.
-        const label = doc.createElement('div');
+        // "Launching", in the UI's own type, under the logo (or the middle): opens out from its centre as the logo lands,
+        // then breathes gently.
+        const row = doc.createElement('div');
+        const label = doc.createElement('span');
         label.textContent = LAUNCH_WORD;
         const below = Number(layer.dataset.below);
-        Object.assign(label.style, { position: 'absolute', left: '0', width: '100%', top: `${Number.isFinite(below) ? below + Math.round(vh * 0.035) : Math.round(vh * 0.6)}px`, margin: '0',
-            textAlign: 'center', color: '#fff', fontSize: `${Math.max(14, Math.round(vh * 0.024))}px`, fontWeight: '700', letterSpacing: '.32em', textIndent: '.32em',
-            textShadow: '0 2px 12px rgba(0,0,0,.6)', opacity: '0', transition: `opacity 400ms ease ${Math.round(LAUNCH_SHOW.move * 0.6)}ms` });
-        layer.appendChild(label);
+        const reveal = 'cubic-bezier(.22,.8,.2,1)';
+        const delay = Math.round(LAUNCH_SHOW.move * 0.55);
+        Object.assign(row.style, { position: 'absolute', left: '0', width: '100%', top: `${Number.isFinite(below) ? below + Math.round(vh * 0.04) : Math.round(vh * 0.6)}px`, margin: '0', textAlign: 'center' });
+        Object.assign(label.style, { display: 'inline-block', color: 'rgba(255, 255, 255, 0.88)', fontSize: `${Math.max(15, Math.round(vh * 0.026))}px`, fontWeight: '500', letterSpacing: '0.02em',
+            lineHeight: '1.3', textShadow: '0 1px 10px rgba(0,0,0,.5)', opacity: '0', clipPath: 'inset(0 50% 0 50%)', transform: 'scale(0.96)',
+            transition: `clip-path 650ms ${reveal} ${delay}ms, transform 650ms ${reveal} ${delay}ms, opacity 300ms ease ${delay}ms` });
+        row.appendChild(label);
+        layer.appendChild(row);
         const style = doc.createElement('style');
-        style.textContent = '@keyframes gg-launch-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }';
+        style.textContent = '@keyframes gg-launch-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }';
         layer.appendChild(style);
         doc.body.appendChild(layer);
         void layer.offsetWidth;
@@ -9366,12 +9372,14 @@ function startLaunchShow(doc) {
             if (mover && layer.dataset.to)
                 mover.style.transform = layer.dataset.to;
             label.style.opacity = '1';
+            label.style.clipPath = 'inset(0 0% 0 0%)';
+            label.style.transform = 'none';
             setTimeout(() => {
                 if (label.isConnected) {
                     label.style.transition = 'none';
                     label.style.animation = 'gg-launch-breathe 1800ms ease-in-out infinite';
                 }
-            }, LAUNCH_SHOW.move + 400);
+            }, delay + 900);
         });
         let gone = false;
         const remove = () => {
@@ -9394,7 +9402,22 @@ function startLaunchShow(doc) {
     }
 }
 /** Draws the launch animation while `launching` (the page's launch state), when the setting is on. */
-function useLaunchShow(ref, launching, enabled) {
+/**
+ * Whether the launch animation's page is still the one on screen: its part is there and shown, and Steam's route is
+ * still this game's page (leaving the game mid-launch through Steam's menu goes Home without the page ending it).
+ */
+function launchPageShown(el, appId) {
+    try {
+        if (!el?.isConnected || el.getClientRects().length === 0)
+            return false;
+        const path = String(el.ownerDocument?.defaultView?.location?.pathname ?? '');
+        return !path || new RegExp(`/app/${appId}(?:/|$)`).test(path);
+    }
+    catch {
+        return true;
+    }
+}
+function useLaunchShow(ref, launching, enabled, appId) {
     const show = SP_REACT.useRef(null);
     SP_REACT.useEffect(() => {
         if (enabled && launching && !show.current) {
@@ -9405,6 +9428,19 @@ function useLaunchShow(ref, launching, enabled) {
             show.current = null;
         }
     }, [launching, enabled]);
+    // While it shows: gone as soon as the page is no longer on screen (Home, another page, the game closed mid-launch).
+    SP_REACT.useEffect(() => {
+        if (!enabled || !launching)
+            return undefined;
+        const timer = setInterval(() => {
+            if (show.current && !launchPageShown(ref.current, appId)) {
+                show.current.end();
+                show.current = null;
+            }
+        }, 250);
+        return () => clearInterval(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [launching, enabled, appId]);
     SP_REACT.useEffect(() => () => {
         show.current?.remove();
         show.current = null;
@@ -15134,27 +15170,36 @@ function playDash(video, mpdUrl, { height = 720, muted = false } = {}) {
  * plays with sound, kept paused if ThemeDeck starts it again meanwhile, and resumed afterwards if it was playing.
  */
 function holdOtherMusic() {
-    let paused = false;
+    // ThemeDeck starts its music again as soon as it finds it paused: pausing it over and over made it stutter. So it is
+    // paused once and its play() does nothing until the trailer is done (then it is put back, and the music resumes).
+    const held = [];
+    let wasPlaying = false;
     const music = () => globalThis.__themedeckSharedAudio;
-    const tick = () => {
+    const hold = () => {
         try {
             const a = music();
-            if (a && !a.paused) {
+            if (!a || held.includes(a))
+                return;
+            held.push(a);
+            wasPlaying = wasPlaying || !a.paused;
+            Object.defineProperty(a, 'play', { configurable: true, writable: true, value: () => Promise.resolve() });
+            if (!a.paused)
                 a.pause();
-                paused = true;
-            }
         }
         catch {
-            // nothing to pause
+            // nothing to hold
         }
     };
-    tick();
-    const timer = setInterval(tick, 250);
+    hold();
+    // ThemeDeck may make a new player meanwhile (it shares the newest one): that one is held too.
+    const timer = setInterval(hold, 500);
     return () => {
         clearInterval(timer);
         try {
+            for (const h of held)
+                delete h.play;
             const a = music();
-            if (paused && a && a.paused && (a.currentSrc || a.src))
+            if (wasPlaying && a && a.paused && (a.currentSrc || a.src))
                 a.play().catch(() => undefined);
         }
         catch {
@@ -15593,7 +15638,7 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
             return SP_JSX.jsxs("div", { className: "gs-view", onClick: () => setPanel(null), children: [item.kind === 'video' && (item.dash || item.src)
                         ? SP_JSX.jsx(SheetVideo, { item: item, muted: false, height: 1080, className: "gs-view-media" }, `v${panel.index}`)
                         : SP_JSX.jsx("img", { className: "gs-view-media", src: item.full ?? item.thumb, alt: "" }, `i${panel.index}`),
-                    SP_JSX.jsx("div", { className: "gs-view-count", children: `${panel.index + 1} / ${media.length}  ·  ◀ ▶  ·  B` })] });
+                    SP_JSX.jsx("div", { className: "gs-view-count", children: `${panel.index + 1} / ${media.length}` })] });
         }
         const list = panel.kind === 'community' ? allCommunity : achList ?? [];
         const title = panel.kind === 'community' ? 'Community' : `${tr('achievements')}${ach ? `  ${ach.achieved} / ${ach.total}` : ''}`;
@@ -15608,7 +15653,7 @@ function GameSheet({ doc, game, overview, details, description, locale }) {
                                         SP_JSX.jsx("div", { className: "gs-achimg", style: a.img ? { backgroundImage: `url("${a.img}")` } : undefined }),
                                         SP_JSX.jsxs("div", { className: "gs-achtext", children: [SP_JSX.jsx("div", { className: "gs-achname", children: a.name }), a.desc && SP_JSX.jsx("div", { className: "gs-achdesc", children: a.desc }),
                                                 SP_JSX.jsx("div", { className: "gs-achmeta", children: [a.done ? (a.at > 0 ? `Unlocked ${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(a.at * 1000))}` : 'Unlocked') : 'Locked', a.pct !== null ? `${a.pct.toFixed(1)}% of players` : null].filter(Boolean).join('  ·  ') })] })] }, a.id || i)) }) }),
-                SP_JSX.jsx("div", { className: "gs-view-count", children: panel.kind === 'community' ? `${list.length ? panel.index + 1 : 0}  ·  B` : `${list.length ? panel.index + 1 : 0} / ${list.length}  ·  B` })] });
+                SP_JSX.jsx("div", { className: "gs-view-count", children: panel.kind === 'community' ? `${list.length ? panel.index + 1 : 0}` : `${list.length ? panel.index + 1 : 0} / ${list.length}` })] });
     };
     return SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gs-root${raised ? ' gs-up' : ''}`, "aria-hidden": !raised, children: [
             SP_JSX.jsx("style", { children: GS_CSS + '\n' + sheetTabsOffCss() + (raised ? '\n' + sheetPageCss() : '') }),
@@ -15715,7 +15760,7 @@ function Hero({ overview, details, restyle, clean }) {
     const launching = useLaunchOverlay(heroRef, overlay, hide, game.appId);
     // Game Glance PS5: our launch animation instead of Steam's launch screen (setting).
     const { launchAnimation } = useSettings();
-    useLaunchShow(heroRef, launching, launchAnimation !== false);
+    useLaunchShow(heroRef, launching, launchAnimation !== false, game.appId);
     // Game Glance PS5: opened from Home, the page takes the controller at once (Steam held it back ~1 s).
     usePageFocusGrab(heroRef, game.appId);
     // Opened from Spotlight Home's open transition: the page's new parts (or the whole page) arrive once it is ready.
