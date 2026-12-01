@@ -4,17 +4,19 @@ import os
 
 import decky
 
-from gameglance.bluetooth import read_controllers
-from gameglance.heroic import HeroicLibrary, heroic_cache_dirs
-from gameglance.home_errors import FILE_NAME, append_log, start_entry
-from gameglance.kv import KvStore
-from gameglance.lutris import LutrisLibrary, lutris_db_paths
-from gameglance.migrate import carry_over, old_data_path
-from gameglance.store_lookup import RegistryCache, key_for_appid, store_for_appid
+from shatteredhome.bluetooth import read_controllers
+from shatteredhome.heroic import HeroicLibrary, heroic_cache_dirs
+from shatteredhome.home_errors import FILE_NAME, append_log, start_entry
+from shatteredhome.kv import KvStore
+from shatteredhome.lutris import LutrisLibrary, lutris_db_paths
+from shatteredhome.migrate import OLD_PLUGIN_DIRS, carry_over, old_data_path
+from shatteredhome.store_lookup import RegistryCache, key_for_appid, store_for_appid
 
 DATA_PATH = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "data.json")
-if carry_over(old_data_path(decky.DECKY_PLUGIN_SETTINGS_DIR), DATA_PATH):
-    decky.logger.info("[game-glance] carried over data from Ally Game Page")
+for _old in OLD_PLUGIN_DIRS:
+    if carry_over(old_data_path(decky.DECKY_PLUGIN_SETTINGS_DIR, _old), DATA_PATH):
+        decky.logger.info(f"[shattered-home] carried over data from {_old}")
+        break
 KV = KvStore(DATA_PATH)
 REGISTRY = RegistryCache(
     os.path.join(decky.DECKY_USER_HOME, ".local", "share", "unifideck", "shortcuts_registry.json")
@@ -41,7 +43,7 @@ class Plugin:
         try:
             return store_for_appid(REGISTRY.get(), int(appid))
         except Exception:
-            decky.logger.exception("[game-glance] get_store failed")
+            decky.logger.exception("[shattered-home] get_store failed")
             return None
 
     async def get_unifideck_key(self, appid: int):
@@ -49,14 +51,14 @@ class Plugin:
         try:
             return key_for_appid(REGISTRY.get(), int(appid))
         except Exception:
-            decky.logger.exception("[game-glance] get_unifideck_key failed")
+            decky.logger.exception("[shattered-home] get_unifideck_key failed")
             return None
 
     async def get_heroic_description(self, runner: str, app_name: str):
         try:
             return HEROIC.description(str(runner), str(app_name))
         except Exception:
-            decky.logger.exception("[game-glance] get_heroic_description failed")
+            decky.logger.exception("[shattered-home] get_heroic_description failed")
             return None
 
     async def get_lutris_playtime(self, game_id: int, flatpak: bool):
@@ -64,15 +66,15 @@ class Plugin:
         try:
             return LUTRIS.playtime(int(game_id), bool(flatpak))
         except Exception:
-            decky.logger.exception("[game-glance] get_lutris_playtime failed")
+            decky.logger.exception("[shattered-home] get_lutris_playtime failed")
             return None
 
     async def get_controller_batteries(self):
         # [{"name", "percent"}] for connected Bluetooth controllers, from BlueZ; busctl runs off the event loop.
         try:
-            return await asyncio.to_thread(read_controllers, log=lambda reason: decky.logger.warning(f"[game-glance] controller batteries: {reason}"))
+            return await asyncio.to_thread(read_controllers, log=lambda reason: decky.logger.warning(f"[shattered-home] controller batteries: {reason}"))
         except Exception:
-            decky.logger.exception("[game-glance] get_controller_batteries failed")
+            decky.logger.exception("[shattered-home] get_controller_batteries failed")
             return []
 
     async def log_home_error(self, entry: str) -> None:
@@ -80,21 +82,21 @@ class Plugin:
         try:
             append_log(decky.DECKY_PLUGIN_LOG_DIR, f"v{decky.DECKY_PLUGIN_VERSION} {entry}"[:8000])
         except Exception:
-            decky.logger.exception("[game-glance] log_home_error failed")
+            decky.logger.exception("[shattered-home] log_home_error failed")
 
     async def get_version(self):
         # The installed version, from package.json at install time (Decky's environment); the updater compares it.
         return decky.DECKY_PLUGIN_VERSION
 
     async def _main(self):
-        decky.logger.info("[game-glance] backend started")
+        decky.logger.info("[shattered-home] backend started")
         # Our own log records each start-up and where it is, so a report can show the location without an error.
         try:
             now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
             path = os.path.join(decky.DECKY_PLUGIN_LOG_DIR, FILE_NAME)
             append_log(decky.DECKY_PLUGIN_LOG_DIR, start_entry(decky.DECKY_PLUGIN_VERSION, now, path))
         except Exception:
-            decky.logger.exception("[game-glance] start-up log entry failed")
+            decky.logger.exception("[shattered-home] start-up log entry failed")
 
     async def _unload(self):
-        decky.logger.info("[game-glance] backend stopped")
+        decky.logger.info("[shattered-home] backend stopped")

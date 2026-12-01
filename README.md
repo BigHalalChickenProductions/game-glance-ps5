@@ -1,27 +1,30 @@
-# Game Glance PS5
+# Shattered Home
 
-A modified build of [Game Glance](https://github.com/michpalm/game-glance) (MIT, by Michael Palma) for Steam Deck Game Mode, installed through Decky Loader.
+A PS5-style Home and game page for Steam Deck Game Mode, installed through Decky Loader. Built on [Game Glance](https://github.com/michpalm/game-glance) (MIT, by Michael Palma).
 
-## Changes from the original
-- Updates come from this repository, not the original one.
-- Planned: PS5-style game page (square cover at the top, play button and game info along the bottom).
+## Features
+- PS5-style Home: big art, game logo, description, stats and HowLongToBeat time.
+- Open, back and launch animations.
+- Game sheet under each game page: trailers and screenshots, your stuff, community content, game info, and length & compatibility (HowLongToBeat, ProtonDB, Deck Verified).
 
 ## Installing for the first time
 In Decky: **Settings → Developer → Install Plugin from URL**:
 
 ```
-https://github.com/BigHalalChickenProductions/game-glance-ps5/releases/latest/download/game-glance.zip
+https://github.com/BigHalalChickenProductions/shattered-home/releases/latest/download/shattered-home.zip
 ```
 
-(or download `game-glance.zip` from Releases and use **Install Plugin from ZIP File**).
+(or download `shattered-home.zip` from Releases and use **Install Plugin from ZIP File**).
 
 ## Updating from the Deck
-Quick Access menu → Game Glance → Updates. When a newer release exists it offers it; Decky asks you to confirm, installs it and reloads.
+Quick Access menu → Shattered Home → Updates. When a newer release exists it offers it; Decky asks you to confirm, installs it and reloads.
 
-## Publishing a new version (browser only)
+Coming from Game Glance: update Game Glance as usual, then use its Updates again to switch to Shattered Home. Settings and cached data come along, and Game Glance is removed.
+
+## Publishing a new version
 1. Change the files you need (usually `dist/index.js`).
-2. Raise `version` in `package.json` (for example `3.6.4`).
-3. Upload the changed files. You can upload in several goes: the `release` workflow waits 3 minutes, then builds `game-glance.zip` from everything on `main` and publishes release `v<version>`. If that version already has a release, nothing happens.
+2. Raise `version` in `package.json`.
+3. Push to `main`. The `release` workflow builds `shattered-home.zip` and publishes release `v<version>` about a minute later. If that version already has a release, its zip is refreshed.
 
 The updater only offers versions higher than the installed one, so always raise the number.
 

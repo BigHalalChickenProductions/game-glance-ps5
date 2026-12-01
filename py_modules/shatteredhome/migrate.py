@@ -1,15 +1,15 @@
-"""Carry data over from the plugin's previous name ("Ally Game Page"), so a rename keeps the cache and overrides."""
+"""Carry data over from the plugin's previous names ("Game Glance", before it "Ally Game Page"), so a rename keeps settings, cache and overrides."""
 from __future__ import annotations
 
 import os
 import shutil
 
-OLD_PLUGIN_DIR = "ally-game-page"
+OLD_PLUGIN_DIRS = ("game-glance", "ally-game-page")
 
 
-def old_data_path(settings_dir: str) -> str:
-    """The old plugin's data file, next to this plugin's settings folder."""
-    return os.path.join(os.path.dirname(os.path.normpath(settings_dir)), OLD_PLUGIN_DIR, "data.json")
+def old_data_path(settings_dir: str, old_dir: str) -> str:
+    """An old plugin's data file, next to this plugin's settings folder."""
+    return os.path.join(os.path.dirname(os.path.normpath(settings_dir)), old_dir, "data.json")
 
 
 def carry_over(old_path: str, new_path: str) -> bool:

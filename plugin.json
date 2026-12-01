@@ -1,11 +1,15 @@
 {
-  "name": "Game Glance",
+  "name": "Shattered Home",
   "author": "Michael Palma",
   "flags": [],
   "api_version": 1,
   "publish": {
-    "tags": ["theme", "hltb", "library"],
-    "description": "Immersive game page: full-screen art, HowLongToBeat times, descriptions and store info.",
+    "tags": [
+      "theme",
+      "hltb",
+      "library"
+    ],
+    "description": "PS5-style Home and immersive game pages for Steam Game Mode: full-screen art, HowLongToBeat times, trailers and store info.",
     "image": ""
   }
 }

@@ -26,9 +26,9 @@ jobs:
         run: echo "version=$(python3 -c "import json;print(json.load(open('package.json'))['version'])")" >> "$GITHUB_OUTPUT"
       - name: Build zip
         run: |
-          mkdir -p out/game-glance
-          cp -r plugin.json package.json main.py dist py_modules LICENSE THIRD_PARTY_LICENSES.md out/game-glance/
-          (cd out && zip -rq ../game-glance.zip game-glance)
+          mkdir -p out/shattered-home
+          cp -r plugin.json package.json main.py dist py_modules LICENSE THIRD_PARTY_LICENSES.md out/shattered-home/
+          (cd out && zip -rq ../shattered-home.zip shattered-home)
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -36,11 +36,11 @@ jobs:
           tag="v${{ steps.v.outputs.version }}"
           if gh release view "$tag" >/dev/null 2>&1; then
             # Same version uploaded again (a file that came late): refresh the release's zip with the newest files.
-            gh release upload "$tag" game-glance.zip --clobber
+            gh release upload "$tag" shattered-home.zip --clobber
             echo "Release $tag refreshed"
             exit 0
           fi
-          gh release create "$tag" game-glance.zip \
-            --title "Game Glance v${{ steps.v.outputs.version }}" \
-            --notes "Game Glance PS5-style build." \
+          gh release create "$tag" shattered-home.zip \
+            --title "Shattered Home v${{ steps.v.outputs.version }}" \
+            --notes "Shattered Home." \
             --target "$(git rev-parse HEAD)"

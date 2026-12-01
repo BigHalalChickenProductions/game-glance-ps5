@@ -1,5 +1,5 @@
-const PLUGIN_NAME = 'Game Glance';
-const LOG_PREFIX = '[game-glance]';
+const PLUGIN_NAME = 'Shattered Home';
+const LOG_PREFIX = '[shattered-home]';
 
 /**
  * The Play pill's download state. Primary source: Steam's download list (readDownloadItems). Fallback: the app
@@ -251,7 +251,7 @@ function acquireDownloads() {
     };
 }
 
-const manifest = {"name":"Game Glance"};
+const manifest = {"name":"Shattered Home"};
 const API_VERSION = 2;
 const internalAPIConnection = window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit;
 if (!internalAPIConnection) {
@@ -1889,7 +1889,7 @@ const normalize = (str) => {
 };
 
 // Shim for hltb-for-deck's hooks/Cache.ts (MIT, see THIRD_PARTY_LICENSES.md).
-// Only the API-bootstrap cache used by HltbApi.ts, stored through Game Glance's
+// Only the API-bootstrap cache used by HltbApi.ts, stored through Shattered Home's
 // backend KV under the "cache:" prefix so "Clear cached data" also resets it.
 const KEY$3 = 'cache:hltb-api-bootstrap';
 function isRecord(value) {
@@ -3488,7 +3488,7 @@ function recentsLayout(count, focused, geometry, expand = true) {
     const ghosts = Array.from({ length: ghostCount(n) }, (_, j) => ({ left: ghostStart + j * step, opacity: ghostOpacity(j, onLibrary) }));
     return { items, scrollX: 0 - f * step, ghostStart, ghosts };
 }
-/** How Home's games row moves (Quick Access → Games row style): Steam's own Home, or Game Glance's Spotlight. */
+/** How Home's games row moves (Quick Access → Games row style): Steam's own Home, or Shattered Home's Spotlight. */
 const ROW_STYLES = ['steam', 'spotlight', 'minimal', 'ps5'];
 /** Whether the style ever draws a wide card: Minimal and PS5 never do, so Home does not warm the wide card art for them. */
 const rowShowsWideCards = (style) => style !== 'minimal' && style !== 'ps5';
@@ -3731,16 +3731,16 @@ function useSettings() {
 }
 
 /**
- * The built-in updater: the latest GitHub release of Game Glance, compared with the installed version, installed
+ * The built-in updater: the latest GitHub release of Shattered Home, compared with the installed version, installed
  * through Decky's own plugin installer (the loader route `utilities/install_plugin`, the same one Unifideck's updater
  * uses: Decky asks to confirm, downloads, installs and reloads the plugin). Only the release's public metadata is
  * fetched from api.github.com; nothing about the user is sent.
  */
-const RELEASES_URL = 'https://api.github.com/repos/BigHalalChickenProductions/game-glance-ps5/releases/latest';
+const RELEASES_URL = 'https://api.github.com/repos/BigHalalChickenProductions/shattered-home/releases/latest';
 /** The release asset Decky installs (scripts/package.sh builds it). */
-const ASSET_NAME = 'game-glance.zip';
-/** The same zip uploaded under a versioned name ("game-glance-v2.0.0.zip", as v2.0.0 was): taken when there is no ASSET_NAME. */
-const VERSIONED_ASSET = /^game-glance-v?\d+(\.\d+){1,3}(?:-[a-z0-9.-]+)?\.zip$/i;
+const ASSET_NAME = 'shattered-home.zip';
+/** The same zip uploaded under a versioned name ("shattered-home-v2.0.0.zip", as v2.0.0 was): taken when there is no ASSET_NAME. */
+const VERSIONED_ASSET = /^shattered-home-v?\d+(\.\d+){1,3}(?:-[a-z0-9.-]+)?\.zip$/i;
 /** Decky's install type for an update of an installed plugin (1 reinstall, 2 update, 3 downgrade). */
 const INSTALL_TYPE_UPDATE = 2;
 /** "v2.1.0" or "2.1.0" (anything after a "-" or "+" ignored) as numbers; null when it is not a version. */
@@ -3822,7 +3822,7 @@ function pickRelease(json, allowPrerelease = false) {
     }
 }
 const getVersion$1 = callable('get_version');
-/** How often Game Glance looks for a new release by itself (as Ambideck does): once a day, also across restarts. */
+/** How often Shattered Home looks for a new release by itself (as Ambideck does): once a day, also across restarts. */
 const UPDATE_CHECK_EVERY_MS = DAY_MS;
 /** How long GitHub's answer is kept: a little under a day, so the next daily check asks again. */
 const LATEST_TTL_MS = DAY_MS - 5 * 60000;
@@ -3894,7 +3894,7 @@ async function checkForUpdate(deps = defaultUpdateDeps) {
 const deckyBackend$2 = () => globalThis.DeckyBackend;
 /**
  * Hands the release to Decky's installer, which shows its own confirmation, then downloads, installs and reloads Game
- * Glance (the name must be plugin.json's, so Decky replaces this plugin). False when Decky's router is missing or the
+ * Home (the name must be plugin.json's, so Decky replaces this plugin). False when Decky's router is missing or the
  * call fails; nothing else changes then.
  */
 async function installUpdate(release, backend = deckyBackend$2()) {
@@ -3958,7 +3958,7 @@ function runCheck(force) {
     return check;
 }
 /**
- * The background check, as in Ambideck: once when Game Glance loads (GitHub's answer reused if it is under a day old),
+ * The background check, as in Ambideck: once when Shattered Home loads (GitHub's answer reused if it is under a day old),
  * then once a day while it keeps running (a handheld can go days between restarts, sleeping in between). Quiet: the
  * answer waits for Quick Access. Returns the stop for the plugin's dismount.
  */
@@ -3998,7 +3998,7 @@ function useUpdate() {
 
 const FRESH_KEY = 'update:catalog:fresh:v2';
 const SNAPSHOT_KEY = 'update:catalog:complete';
-const RELEASES = 'https://api.github.com/repos/BigHalalChickenProductions/game-glance-ps5/releases';
+const RELEASES = 'https://api.github.com/repos/BigHalalChickenProductions/shattered-home/releases';
 /** Installable stable releases and explicitly marked prereleases, newest first. */
 function pickVersionCatalog(rows) {
     const kept = new Map();
@@ -4110,7 +4110,7 @@ function useVersionCatalog(enabled) {
 
 /** The Updates section's line under the title: the installed version and what the check found. */
 function updateLine(state) {
-    const version = state.current ? `Version ${state.current}${isPreRelease(state.current) ? ' · prerelease' : ''}` : 'Game Glance';
+    const version = state.current ? `Version ${state.current}${isPreRelease(state.current) ? ' · prerelease' : ''}` : 'Shattered Home';
     switch (state.status) {
         case 'checking':
             return `${version} · checking for updates…`;
@@ -4123,8 +4123,8 @@ function updateLine(state) {
     }
 }
 /**
- * Updates: checks GitHub's latest release once a day (data/update.ts: when Game Glance loads, then daily while it runs),
- * and installs a newer one through Decky's own installer, which asks to confirm and then reloads Game Glance. Check for
+ * Updates: checks GitHub's latest release once a day (data/update.ts: when Shattered Home loads, then daily while it runs),
+ * and installs a newer one through Decky's own installer, which asks to confirm and then reloads Shattered Home. Check for
  * updates (always there; off while a check runs) asks GitHub again.
  */
 function UpdatesSection() {
@@ -4144,7 +4144,7 @@ function UpdatesSection() {
             toaster.toast({ title: PLUGIN_NAME, body: 'Could not start the install. Try again or use the release page.' });
         }
     };
-    return (SP_JSX.jsxs(DFL.PanelSection, { title: "Updates", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: '12px', opacity: 0.8 }, children: updateLine(state) }) }), state.status === 'available' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs(DFL.ButtonItem, { layout: "below", description: "Decky asks to confirm, then installs it and reloads Game Glance.", disabled: installing, onClick: () => requestInstall(() => installUpdate(state.release)), children: ["Update to ", state.release.version] }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: state.status === 'checking', onClick: recheck, children: "Check for updates" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => {
+    return (SP_JSX.jsxs(DFL.PanelSection, { title: "Updates", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: '12px', opacity: 0.8 }, children: updateLine(state) }) }), state.status === 'available' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs(DFL.ButtonItem, { layout: "below", description: "Decky asks to confirm, then installs it and reloads Shattered Home.", disabled: installing, onClick: () => requestInstall(() => installUpdate(state.release)), children: ["Update to ", state.release.version] }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", disabled: state.status === 'checking', onClick: recheck, children: "Check for updates" }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => {
                         setChoosing(!choosing);
                         setShowPrereleases(false);
                         setSelected('');
@@ -4265,7 +4265,7 @@ function slideshowClasses() {
     return classes$1;
 }
 /**
- * Whether Game Glance can draw the screensaver here: Steam's Screensaver service is there (it tells when the screensaver
+ * Whether Shattered Home can draw the screensaver here: Steam's Screensaver service is there (it tells when the screensaver
  * turns on) and so is the slideshow's container class (the window is found from it). An older Steam client has neither;
  * a later one may rename them. Quick Access then shows a note instead of the switches. Pure.
  */
@@ -4398,7 +4398,7 @@ function SettingsPanel() {
         friends: (SP_JSX.jsx(DFL.ToggleField, { label: "Friends", description: "What your friends are playing, and what is trending among them.", checked: feedTabs.friends, onChange: (value) => settings.setFeedTab('friends', value) })),
         recommended: (SP_JSX.jsx(DFL.ToggleField, { label: "Recommended", description: "Games from your library to play next.", checked: feedTabs.recommended, onChange: (value) => settings.setFeedTab('recommended', value) })),
     };
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(OpenTraceList, {}), SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "On: when a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game sheet", description: "On: Down from the bottom of a game's page raises a sheet with its trailers and screenshots, your stuff, community content and game info, in place of Steam's tabs. Off: Steam's tabs.", checked: gameSheet, onChange: (value) => settings.setGameSheet(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game Glance screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(OpenTraceList, {}), SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Shattered Home", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "On: when a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game sheet", description: "On: Down from the bottom of a game's page raises a sheet with its trailers and screenshots, your stuff, community content and game info, in place of Steam's tabs. Off: Steam's tabs.", checked: gameSheet, onChange: (value) => settings.setGameSheet(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Shattered Home screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
                                 ? `${fetching.found} found so far. You can close this menu.`
                                 : 'Fills in times and descriptions for every installed game, about one per second.', onClick: () => (fetching.running ? fetchAll.stop() : void fetchAll.start()), children: fetching.running
                                 ? `Stop (${fetching.done} / ${fetching.total || '…'})`
@@ -5349,7 +5349,7 @@ const AIR_ONLY_MIN_HEIGHT = STACK_BOTTOM + LEGEND_RESERVE - GIVE_WAY.air;
 /** The default growth's ceiling: about 10% larger. */
 const MAX_GROWTH = 1.1;
 /**
- * How much larger than authored Game Glance is drawn, for everyone (#55: the text and cards were too small): as far as
+ * How much larger than authored Shattered Home is drawn, for everyone (#55: the text and cards were too small): as far as
  * fits with only the air above the title giving way, at most MAX_GROWTH. 810 tall (16:9, ultrawide): about 8.6%;
  * 800 (16:10, the Deck): about 7.3%. Pure.
  */
@@ -5473,7 +5473,7 @@ const HOVER$1 = `html[${MOUSE_ATTR}]`;
 /** Accent changes animate over 500 ms on every accent-coloured property, as on Home (handoff "Interactions & motion"). */
 const ACCENT_MS$1 = 500;
 // The 1.1.1 scrims over the art (bottom, for the cards; left, for the logo).
-// Scrims removed (Game Glance PS5): the art is shown at full brightness.
+// Scrims removed (Shattered Home): the art is shown at full brightness.
 const SCRIM_BOTTOM = 'linear-gradient(transparent, transparent)';
 const SCRIM_LEFT = 'linear-gradient(transparent, transparent)';
 // The handoff's details scrims (scrim base rgb(5,7,10)), laid over the 1.1.1 ones when restyled.
@@ -5743,7 +5743,7 @@ const UNIFIDECK_PRIMARY = ['.unifideck-play-btn', '.unifideck-install-btn', '.un
 /** Unifideck's meta row on its page: the class-less div right after its primary button (hidden by our page; read for its words, data/unifideckLabel). */
 const UNIFIDECK_META = `${UNIFIDECK_PAGE} :is(${UNIFIDECK_PRIMARY.join(', ')}) + div:not([class])`;
 /**
- * The Game Glance layout on a Unifideck game's page, as its own stylesheet next to buildThemeCss's (with the layout only;
+ * The Shattered Home layout on a Unifideck game's page, as its own stylesheet next to buildThemeCss's (with the layout only;
  * scoped to Unifideck's own page class, so no other page is touched; '' when the layout's classes are missing). Its Play row moves onto the art at the Play row's place (its info panel then starts the next
  * screen, as Steam's tabs do) and its primary button becomes our accent pill. Its circle buttons wear Steam's
  * MenuButton class, so the round buttons above already apply to them; its icon group wears AppButtons (no push right).
@@ -5874,7 +5874,7 @@ ${panel} .${prefix}-bar > div { height: 100%; border-radius: ${unit(3)}; backgro
 `;
 }
 /**
- * The Game Glance page's Clean look (homeMode().cleanDetails, on top of the restyled page): the art takes the screen;
+ * The Shattered Home page's Clean look (homeMode().cleanDetails, on top of the restyled page): the art takes the screen;
  * the eyebrow and title sit just above one row at the bottom, which holds Steam's Play row (Play, controller, settings,
  * cloud) at the left and our info card (.gg-clean-info: played, achievements, HLTB main) at the right; the store pill
  * sits above the row at the right edge. The description and HowLongToBeat cards are not shown; Steam's tabs still
@@ -5996,7 +5996,7 @@ function buildLaunchCss(classes) {
     ].join('\n');
 }
 /**
- * Spotlight Home's details look (handoff "2. Game Glance (details)"), appended after the 1.1.1 rules so they win
+ * Spotlight Home's details look (handoff "2. Shattered Home (details)"), appended after the 1.1.1 rules so they win
  * without touching them. Same defensive pattern: a rule needing a Steam class that is missing is skipped. On Steam's
  * elements it only sets colours, the focus glow, the scrim, the logo's visibility (its box stays in place) and the
  * Play row's side padding (the handoff's 56 px insets); everything else styles our own `.gg-*` elements.
@@ -6291,7 +6291,7 @@ function cleanBarsArriving(brought) {
 /**
  * Steam's own page-enter fade switched off (TopLevelTransition Enter/EnterActive: a 200 ms delay, then 600 ms of
  * opacity and transform; probed on the Ally). The open transition's bridge carries it while it is up (so Steam's own
- * page, too, is there at once under it) and the arriving Game Glance page repeats it; '' when the classes are unknown.
+ * page, too, is there at once under it) and the arriving Shattered Home page repeats it; '' when the classes are unknown.
  */
 function buildSteamEnterOffCss({ transition }) {
     const top = cls(transition, 'TopLevelTransition');
@@ -6301,7 +6301,7 @@ function buildSteamEnterOffCss({ transition }) {
         return '';
     const exit = cls(transition, 'Exit');
     const exitActive = cls(transition, 'ExitActive');
-    // Game Glance PS5: Steam hands the controller to the new page only when its page switch reports finished (its fade's
+    // Shattered Home: Steam hands the controller to the new page only when its page switch reports finished (its fade's
     // end). Switched off outright ("transition: none") that report never came and Steam waited out a long fallback: the
     // ~2 s with no controller after opening from Home (the library, with Steam's fade intact, was quick). So the fade is
     // not switched off but made 1 ms long, from a start (99%) no one can tell from the end: it ends, and reports, at once.
@@ -6321,7 +6321,7 @@ function arrivalSelectors({ header, root }) {
     return { headerImg: topCapsule && `${topCapsule} img:not([src*="_blur"])`, titleblock: '.gg-titleblock', play, focus: play && `${play} .gpfocus, ${play} :focus` };
 }
 /**
- * Game Glance PS5: while Home animates over the already-opened page, Steam's leaving Home stays as it is and on top, and
+ * Shattered Home: while Home animates over the already-opened page, Steam's leaving Home stays as it is and on top, and
  * the arriving page stays unseen under it (doubled classes: wins over the bridge's own rules until it is removed).
  */
 function steamExitHoldCss(stage = 'hold', ms = 300) {
@@ -6649,7 +6649,7 @@ function formatBytes$1(bytes, locale) {
     }
     return `${formatNumber(v, locale, v >= 100 ? 0 : 1)} ${units[i]}`;
 }
-/** Achievement counts as Game Glance writes them everywhere (Home's chip, the Clean panel, the Spotlight card). */
+/** Achievement counts as Shattered Home writes them everywhere (Home's chip, the Clean panel, the Spotlight card). */
 function formatAchievements(a) {
     return `${a.achieved} / ${a.total}`;
 }
@@ -7633,7 +7633,7 @@ function soft(selector, body) {
 /**
  * Properties Home animates that are never `!important`: Chromium runs no animation of an !important property on its
  * compositor (kAffectsImportantProperty, probed on the Ally), so the open transition's motion ran on the main thread,
- * repainting every frame, and stalled. Nothing outside Game Glance sets them on Home's elements (probed: 441 elements),
+ * repainting every frame, and stalled. Nothing outside Shattered Home sets them on Home's elements (probed: 441 elements),
  * and dropping !important from all of them alike keeps every rule's place against the others.
  */
 const ANIMATED = /^(transform|opacity)\s*:/;
@@ -8184,15 +8184,15 @@ function homeCss(cardScale = CARD_SCALE_HANDHELD) {
         // No-games state, centred in the area between Steam's bars: the message and the Open Library pill.
         rule('.gh-empty', 'position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 0 56px; text-align: center; font-size: 22px; font-weight: 700; letter-spacing: .02em; color: rgba(255,255,255,.72)'),
         rule('.gh-empty .gh-actions', 'margin: 0'),
-        // Game Glance PS5: no store badge (Steam / Non-Steam) on Home, and no faded loop preview of the first games after the Library tile.
+        // Shattered Home: no store badge (Steam / Non-Steam) on Home, and no faded loop preview of the first games after the Library tile.
         rule('.gh-root .gh-source', 'display: none'),
         rule('.gh-root .gh-ghost', 'display: none'),
-        // Game Glance PS5: the eyebrow ("Last played", "Continue playing") in white; a glass Play pill when chosen.
+        // Shattered Home: the eyebrow ("Last played", "Continue playing") in white; a glass Play pill when chosen.
         rule('.gh-root .gh-eyebrow', 'color: #fff'),
         // The block spans the screen (to the right inset) so the description can sit at its right; its own parts keep the old 620px.
         rule('.gh-root.gh-ps5 .gh-title-block', 'width: auto; right: var(--gh-side)'),
         rule('.gh-root.gh-ps5 .gh-title-block > :not(.gh-ps5-desc)', 'max-width: 620px'),
-        // Game Glance PS5: the selected game's description at the bottom-right, level with the chips and Play (plain, or in glass).
+        // Shattered Home: the selected game's description at the bottom-right, level with the chips and Play (plain, or in glass).
         rule('.gh-root.gh-ps5 .gh-ps5-desc', `position: absolute; left: 660px; right: 0; bottom: 0; width: auto; margin: 0; padding: 0;
             font-size: 15px; font-weight: 500; line-height: 1.5; color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.6);
             white-space: normal; animation: gh-fade-in 250ms ease both`),
@@ -8205,8 +8205,8 @@ function homeCss(cardScale = CARD_SCALE_HANDHELD) {
         // ...and the same glass while Home turns into the game page (the morph draws Play's pill as ::before / ::after).
         rule('.gh-root.gh-root.gh-play-glass.gh-play-glass[data-gh-opening] .gh-actions > .gh-btn[data-action="play"]::before', 'background: rgba(12,16,22,.4); border: 1px solid rgba(255,255,255,.18); box-sizing: border-box; backdrop-filter: blur(12px)'),
         rule('.gh-root.gh-root.gh-play-glass.gh-play-glass[data-gh-opening] .gh-actions > .gh-btn[data-action="play"]::after', 'background: transparent'),
-        // Game Glance PS5: no store badge in the animation either (the page has none).
-        // Game Glance PS5: "Last played" stays white while Home turns into the game page, too.
+        // Shattered Home: no store badge in the animation either (the page has none).
+        // Shattered Home: "Last played" stays white while Home turns into the game page, too.
         rule('.gh-root.gh-root .gh-twin[data-role="eyebrow"], .gh-root.gh-root .gh-twin[data-role="eyebrow"][data-accent]', 'color: #fff'),
         rule('.gh-root.gh-root.gh-root .gh-x-pill, .gh-root.gh-root.gh-root .gh-x-family, .gh-root.gh-root.gh-root .gh-x-store-choice', 'display: none'),
         ...ps5HomeRules(cardScale),
@@ -8396,7 +8396,7 @@ function openingRules() {
         // The Play label's twin: the page pill's box with its label centred on the line at the label's inset (openTwins 'pill').
         soft('.gh-twin[data-origin="pill"]', 'transform-origin: 0 0; --t-shift: 0%; width: var(--t-w); height: var(--t-h); display: flex; align-items: center; padding: 0 0 0 var(--t-inset); box-sizing: border-box'),
         soft(`${MT} .gh-twin`, `transform: var(--t-to); transition: ${move}; animation: gh-twin-in ${T.morph}ms linear both`),
-        // Game Glance PS5: the way back (playReturn). Snap: the open's end state at once (no motion, the late fades at their end).
+        // Shattered Home: the way back (playReturn). Snap: the open's end state at once (no motion, the late fades at their end).
         ':is(#gh-none, .gh-root.gh-rev-snap) *, :is(#gh-none, .gh-root.gh-rev-snap) *::before, :is(#gh-none, .gh-root.gh-rev-snap) *::after { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; }',
         // Reverse: everything that moved or faded goes back the way it came.
         `:is(#gh-none, .gh-root.gh-rev) *, :is(#gh-none, .gh-root.gh-rev) *::before, :is(#gh-none, .gh-root.gh-rev) *::after { transition: transform ${RETURN_MORPH_MS}ms ${MORPH_EASE}, translate ${RETURN_MORPH_MS}ms ${MORPH_EASE}, opacity ${Math.round(RETURN_MORPH_MS * 0.7)}ms ease !important; }`,
@@ -9269,7 +9269,7 @@ function downloadCss(percent) {
 function launchCss() {
     return buildLaunchCss(themeClasses());
 }
-/** Game Glance PS5: with the launch animation, Steam's own launch screen stays out of sight (ours is drawn instead). */
+/** Shattered Home: with the launch animation, Steam's own launch screen stays out of sight (ours is drawn instead). */
 function launchOverlayOffCss() {
     const overlay = cls(themeClasses().launch, 'Container');
     return overlay ? `:root ${overlay} { opacity: 0 !important; }` : '';
@@ -9280,7 +9280,7 @@ const LAUNCH_SHOW = { move: 800, dim: 700, out: 350 };
 const LAUNCH_WORD = 'Launching';
 const LAUNCH_EASE = 'cubic-bezier(.22,.8,.2,1)';
 /**
- * Game Glance PS5's launch animation, drawn in the page's document over everything: the art darkens and the game's
+ * Shattered Home's launch animation, drawn in the page's document over everything: the art darkens and the game's
  * logo (or its name) glides from where the page shows it (bottom-left) to the middle, a little bigger, still on screen.
  * Plain DOM; returns { end, remove }. Never throws (a failure draws nothing).
  */
@@ -9415,7 +9415,7 @@ function startLaunchShow(doc) {
 }
 /** Draws the launch animation while `launching` (the page's launch state), when the setting is on. */
 /**
- * Whether the launch animation must go: Home is on screen (Game Glance's Home shown, or Steam's route is Home), as after
+ * Whether the launch animation must go: Home is on screen (Shattered Home's Home shown, or Steam's route is Home), as after
  * leaving the game mid-launch through Steam's menu, which goes Home without the page ending it. Only Home counts:
  * during a launch Steam's page and route are not reliably the game's own.
  */
@@ -9471,7 +9471,7 @@ function launchSelectors() {
 function unifideckCss(options) {
     return buildUnifideckCss(themeClasses(), options);
 }
-/** The Game Glance page's Clean look (themeCss.buildCleanCss); '' without the layout's classes. */
+/** The Shattered Home page's Clean look (themeCss.buildCleanCss); '' without the layout's classes. */
 function cleanCss() {
     return buildCleanCss(themeClasses());
 }
@@ -10387,11 +10387,11 @@ function bridgeInFor(variant) {
 function handOverAt(variant) {
     return variant === 'morph' ? OPEN_TIMINGS.morph : variant === 'heroFade' ? OPEN_TIMINGS.feedHero : OPEN_TIMINGS.feedUi;
 }
-/** Game Glance PS5: how long after the press the page is opened under Home (a few frames: the motion is running by then). */
+/** Shattered Home: how long after the press the page is opened under Home (a few frames: the motion is running by then). */
 const EARLY_NAV_MS = 50;
 const decodedArt = new WeakSet();
 const decodingArt = new WeakSet();
-/** Game Glance PS5: the longest Home waits, fully drawn over the page, for the page's art before fading onto it. */
+/** Shattered Home: the longest Home waits, fully drawn over the page, for the page's art before fading onto it. */
 const PAGE_WAIT_MAX_MS = 900;
 function createOpenTransition(deps) {
     let running = false;
@@ -10400,7 +10400,7 @@ function createOpenTransition(deps) {
     let stopCancel = null;
     let stopReady = null;
     let timers = [];
-    // Game Glance PS5: the page is opened at the press, under Home's animation (Steam's own ~0.8 s page-enter wait runs
+    // Shattered Home: the page is opened at the press, under Home's animation (Steam's own ~0.8 s page-enter wait runs
     // during it, not after it); `releaseHold` lets Steam hide the leaving Home again.
     let navigated = false;
     let hold = null;
@@ -10497,7 +10497,7 @@ function createOpenTransition(deps) {
     };
     const handOver = (path, fadeIn) => {
         if (navigated) {
-            // Game Glance PS5: the page is already open (and usable) under the moving copy, which settles its text onto the
+            // Shattered Home: the page is already open (and usable) under the moving copy, which settles its text onto the
             // page's and fades away.
             const b = bridge;
             if (!b)
@@ -10583,7 +10583,7 @@ function createOpenTransition(deps) {
                 return;
             }
             if (deps.earlyNavigate?.() === true) {
-                // Game Glance PS5: a moving copy of Home covers the screen from the press, so Steam opens the page under it
+                // Shattered Home: a moving copy of Home covers the screen from the press, so Steam opens the page under it
                 // exactly as it does without us (its own transition untouched: the page takes the controller as soon as on stock).
                 try {
                     bridge = deps.homeAlive?.() === false ? null : deps.mountBridge(true);
@@ -10602,7 +10602,7 @@ function createOpenTransition(deps) {
                 const go = () => {
                     if (!running)
                         return;
-                    // Game Glance PS5: opened exactly as "Fast" opens it (no arrival of its own, Steam's page switch
+                    // Shattered Home: opened exactly as "Fast" opens it (no arrival of its own, Steam's page switch
                     // untouched): the page takes the controller as quickly as with Fast. The motion is only a picture
                     // on top (the moving copy), which fades once the page under it has fully come in.
                     if (openTrace && !openTrace.done)
@@ -10676,7 +10676,7 @@ function mountOpenBridge(root, css = '', extras = [], drop = [], settle, live = 
         box.appendChild(style);
     }
     const copy = root.cloneNode(true);
-    // Game Glance PS5: a live copy (made at the press) keeps animating; it is frozen (gh-bridge) only as it settles.
+    // Shattered Home: a live copy (made at the press) keeps animating; it is frozen (gh-bridge) only as it settles.
     if (!live)
         copy.classList.add('gh-bridge');
     // Not Home's "just back" state (homeCss .gh-back: its UI fading in after B): in the copy that fade would replay from 0.
@@ -10736,7 +10736,7 @@ function mountOpenBridge(root, css = '', extras = [], drop = [], settle, live = 
     };
 }
 /**
- * A copy of Steam's own top bar for the bridge, pinned where the live one is. With Game Glance's status bar off, Steam's
+ * A copy of Steam's own top bar for the bridge, pinned where the live one is. With Shattered Home's status bar off, Steam's
  * bar is what Home shows at the top; the bridge covers the whole screen, so without this copy the bar vanished for the
  * whole open (Reddit 3.4, R3APER's blink; Task 5 on the Ally). On the Ally the live bar is an absolute strip at the top,
  * transparent, over Home's own gradient: the copy is a fixed wrapper at the bar's rect and the clone fills it. Detached;
@@ -11825,7 +11825,7 @@ function startHome(c) {
     }
     return applyOpening(root, c.variant, [], c.variant === 'heroFade' ? c.heroUrl : null);
 }
-/** Calls `cb` when the opened page is ready: the Game Glance page reports it (openIntent); Steam's own page is ready when its hero has loaded. */
+/** Calls `cb` when the opened page is ready: the Shattered Home page reports it (openIntent); Steam's own page is ready when its hero has loaded. */
 function whenReady(c, cb) {
     if (c.intent.look !== 'steam')
         return onOpenReady((id) => id === c.appId && cb());
@@ -11993,7 +11993,7 @@ function controller() {
  * single entry point for every A that opens a game from Home. Anything that cannot be set up still opens the page,
  * without motion; a press while a transition runs is ignored (before its sound, so a second A does not play it twice).
  */
-/** Game Glance PS5: the last game Home opened, and when (the page takes the controller at once for it). */
+/** Shattered Home: the last game Home opened, and when (the page takes the controller at once for it). */
 let homeOpen = null;
 function noteHomeOpen(appId) {
     homeOpen = { appId, at: Date.now() };
@@ -12003,10 +12003,10 @@ const PAGE_FOCUS_GRAB_MS = 120;
 /** How long the page watches its arrival (for the timing log). */
 const PAGE_FOCUS_WATCH_MS = 2500;
 /**
- * Game Glance PS5: a page opened from Home takes the controller as soon as its Play button is there. Steam hands it over
+ * Shattered Home: a page opened from Home takes the controller as soon as its Play button is there. Steam hands it over
  * only once its own page switch has settled, and drops presses until then (the ~1 s you could not press anything).
  * If Steam has not put its focus on the page's Play row within PAGE_FOCUS_GRAB_MS, Play is focused directly, as Steam's
- * own D-pad does (focusElement). Also writes one timing line per open to Game Glance's log (game-glance.log).
+ * own D-pad does (focusElement). Also writes one timing line per open to Shattered Home's log (game-glance.log).
  */
 function usePageFocusGrab(ref, appId) {
     SP_REACT.useEffect(() => {
@@ -12083,7 +12083,7 @@ function usePageFocusGrab(ref, appId) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [appId]);
 }
-/** Game Glance PS5: how long the way back (the open in reverse) takes, ms. */
+/** Shattered Home: how long the way back (the open in reverse) takes, ms. */
 const RETURN_MORPH_MS = 280;
 /**
  * The way back from a game's page: Home appears already turned into the page (the open's end state, drawn at once), then
@@ -12174,7 +12174,7 @@ function openContext(appId, root, forceMorph = false) {
     const intent = { look: pageRestyled ? look : 'steam', mode: variant === 'morph' ? 'parts' : 'all', eyebrow, homeCloud, homeBars, homeFamily, homeMissing, homeUninstall, ...extrasFlags(extras, homeChipKeys) };
     return { root, appId, variant, look, heroUrl, intent, extras };
 }
-// ---- Game Glance PS5: open timings (diagnostics, shown in the Game Glance menu) -------------------------------------
+// ---- Shattered Home: open timings (diagnostics, shown in the Shattered Home menu) -------------------------------------
 /**
  * Records what happens when a game page opens: from Home (both opening styles) or any other way (the library), so the
  * two can be compared. Times are from the press (from Home) or from the page appearing (other ways). Kept: the last 4.
@@ -12371,7 +12371,7 @@ function steamSwitchFiber(layer) {
     return null;
 }
 /**
- * Steam's page switch keeps the whole page deaf to buttons until its end listener says the fade is over; with Game Glance's
+ * Steam's page switch keeps the whole page deaf to buttons until its end listener says the fade is over; with Shattered Home's
  * page that word comes seconds after the fade really ended (open timings: fade over at 1.7 s, switch done at 3.6 s). So once
  * Steam's own fade on the layer has finished (its enter-active class on, nothing running on the layer itself), end the
  * switch the way its listener would have: the Transition's pending callback, which sets it entered.
@@ -12438,7 +12438,7 @@ function traceAppName(appId) {
         return String(appId);
     }
 }
-/** The Game Glance menu's list of the last opens. */
+/** The Shattered Home menu's list of the last opens. */
 function OpenTraceList() {
     const list = useOpenTraces();
     return SP_JSX.jsx(DFL.PanelSection, { title: "Open timings (for Claude)", children: list.length === 0
@@ -12463,7 +12463,7 @@ function openGame(appId, source) {
     playNavSound('IntoGameDetail');
     markLeaving();
     if (settings.get().openAnimation !== 'smooth') {
-        // Game Glance PS5 "Fast" open: straight to the page, which is usable at once (the morph held it ~1 s).
+        // Shattered Home "Fast" open: straight to the page, which is usable at once (the morph held it ~1 s).
         openPage(appId);
         return;
     }
@@ -12590,7 +12590,7 @@ function selectableCards(doc) {
     return [...doc.querySelectorAll(`.${CARD_NAV}`)].filter((el) => el.getBoundingClientRect().width > 0);
 }
 /**
- * `target` as an element, by what it is (an element node that can take focus), never by `instanceof`: Game Glance runs in
+ * `target` as an element, by what it is (an element node that can take focus), never by `instanceof`: Shattered Home runs in
  * Steam's shared context, and the page's elements belong to the Big Picture window, whose HTMLElement is another one.
  * (instanceof was always false there, so Up from the cards never knew the button Down had left from.) Pure.
  */
@@ -12833,7 +12833,7 @@ function usePageFocusScrolling(doc, active) {
 }
 
 /**
- * The Clean look's info card (the Game Glance page's bottom row): Played, a Unifideck game's size (when known), Achievements (when the game has any) and
+ * The Clean look's info card (the Shattered Home page's bottom row): Played, a Unifideck game's size (when known), Achievements (when the game has any) and
  * HowLongToBeat's main story with the played share of it. `hltb` undefined: still loading ('…'); not found or
  * unavailable: '—' without a bar. Pure.
  */
@@ -13981,7 +13981,7 @@ function ActionRow({ game, running = false, download = null, preferred, buttons,
     const fill = steamPill ? (download ? play.fill : null) : play.fill;
     const appId = game.appId;
     // A game on more than one device: the pill ends in Steam's "Play from" segment, and its arrow opens Steam's menu.
-    // Game Glance PS5: no "Play from" arrow on Home's Play pill (Steam's page still offers it).
+    // Shattered Home: no "Play from" arrow on Home's Play pill (Steam's page still offers it).
     const playFrom = null;
     // Steam's game context menu, as the game page's gear opens it (gameMenu); Properties if it is unavailable.
     const openMenu = (anchor) => openGameActions(appId, anchor);
@@ -14218,8 +14218,8 @@ function hltbFoundView(times, playedMinutes, locale, restyle) {
 /** The no-match card's two lines (the page's card and Home's copy as it opens): no matches, and where to fix it. Pure. */
 function hltbNotFoundView(overrideId) {
     return overrideId !== undefined
-        ? { muted: `#${overrideId} · ${tr('noMatches')}`, caption: 'Check or remove the override in Quick Access → Game Glance' }
-        : { muted: tr('noMatches'), caption: 'Set the right game in Quick Access → Game Glance' };
+        ? { muted: `#${overrideId} · ${tr('noMatches')}`, caption: 'Check or remove the override in Quick Access → Shattered Home' }
+        : { muted: tr('noMatches'), caption: 'Set the right game in Quick Access → Shattered Home' };
 }
 
 /**
@@ -14450,7 +14450,7 @@ function GameSourcePill({ label, doc, appId, active, children }) {
  * Games from the user's Steam Families library (borrowed, not owned). Steam marks them in the app overview with
  * `owner_account_id`, the 32-bit account id of the family member who owns the game (probed on the Ally: Death's Door,
  * owned by a friend; the user's own games have none). Steam's game page says so in a line under Play, which the
- * restyled page has no room for; Game Glance shows it as a pill beside the store pill instead, on Home and the game
+ * restyled page has no room for; Shattered Home shows it as a pill beside the store pill instead, on Home and the game
  * page, with the owner's name when they are on the friends list.
  */
 /** Steam's 64-bit id of account 0 (individual accounts): a 64-bit id minus this is the 32-bit account id. */
@@ -14518,7 +14518,7 @@ function openLibraryChoice(link) {
     if (link.isConnected && !link.matches('[disabled], [aria-disabled="true"]'))
         link.click();
 }
-const UPDATES = Symbol.for('game-glance.library-overview-updates');
+const UPDATES = Symbol.for('shattered-home.library-overview-updates');
 /** Steam builds without an unregister API share one dispatcher across mounts and plugin reloads. */
 function subscribeLibraryUpdates(update, register) {
     const shared = globalThis;
@@ -15073,7 +15073,7 @@ function lastPlayedEyebrow(overview, locale, unifideckLastPlayed = null) {
     }
 }
 /**
- * Game Glance PS5 page tweaks: no store pill (Steam / Non-Steam), the "Last played" line in white, and, with
+ * Shattered Home page tweaks: no store pill (Steam / Non-Steam), the "Last played" line in white, and, with
  * Appearance > Play button: Glass, a see-through Play pill drawn like the page's round buttons.
  */
 function pageTweaksCss(restyle, glass) {
@@ -15097,7 +15097,7 @@ function PageTweaks({ restyle }) {
     const { playButtonStyle } = useSettings();
     return SP_JSX.jsx("style", { children: pageTweaksCss(restyle, playButtonStyle !== 'colored') });
 }
-// ---- Game Glance PS5: the game sheet --------------------------------------------------------------------------------
+// ---- Shattered Home: the game sheet --------------------------------------------------------------------------------
 /**
  * The game page's lower part, redone as a sheet like Home's feed: Down from the page's last row raises it over the
  * darkened art (Up from its first row or B lowers it). It holds the store's trailers and screenshots, the player's own
@@ -15340,7 +15340,7 @@ function sheetTabsOffCss() {
     const tabs = pageTabsSection();
     return tabs ? `${tabs.selector} { display: none !important; }` : '';
 }
-// ---- Game Glance PS5: Steam's store trailers (DASH) -----------------------------------------------------------------
+// ---- Shattered Home: Steam's store trailers (DASH) -----------------------------------------------------------------
 /**
  * Steam's store trailers come only as DASH (and HLS) playlists now: fixed-length fMP4 chunks for video and audio
  * (SegmentTemplate, $RepresentationID$ and $Number%05d$). A plain <video> cannot play them, so they are fed to it
@@ -15488,7 +15488,7 @@ function playDash(video, mpdUrl, { height = 720, muted = false } = {}) {
     return stop;
 }
 /**
- * Game Glance PS5: other music (ThemeDeck's player, which it shares as __themedeckSharedAudio) is paused while a trailer
+ * Shattered Home: other music (ThemeDeck's player, which it shares as __themedeckSharedAudio) is paused while a trailer
  * plays with sound, kept paused if ThemeDeck starts it again meanwhile, and resumed afterwards if it was playing.
  */
 function holdOtherMusic() {
@@ -15692,7 +15692,7 @@ function GameSheet({ ready = true, doc, game, overview, details, description, lo
     const loaded = useSheetData(game.appId, game.isShortcut, enabled);
     const proton = useProtonDb(game.isShortcut ? 0 : game.appId, enabled);
     const [raised, setRaised] = SP_REACT.useState(false);
-    // Game Glance PS5: the sheet itself is there from the start (it takes over Steam's tabs and the Down press), but its
+    // Shattered Home: the sheet itself is there from the start (it takes over Steam's tabs and the Down press), but its
     // rows of images are built only once the page has opened, or at once when the sheet is raised before then.
     const data = ready || raised ? loaded : null;
     const scrollRef = SP_REACT.useRef(null);
@@ -16009,7 +16009,7 @@ function GameSheet({ ready = true, doc, game, overview, details, description, lo
         const onEnd = () => {
             start = null;
         };
-        // Game Glance PS5: the game page itself does not scroll by touch (Steam's tabs are gone, so below it is only empty
+        // Shattered Home: the game page itself does not scroll by touch (Steam's tabs are gone, so below it is only empty
         // space: a hard flick showed half the art and nothing under it). The page is held at its top; Steam can still
         // move it itself (its own scrolling is not touch), and a swipe up raises the sheet as before.
         let held = null;
@@ -16198,7 +16198,7 @@ function GameSheet({ ready = true, doc, game, overview, details, description, lo
         ] }), doc.body);
 }
 function Hero({ overview, details, restyle, clean }) {
-    // Game Glance PS5: open timings, how long building this page takes.
+    // Shattered Home: open timings, how long building this page takes.
     const renderStart = performance.now();
     const firstRender = SP_REACT.useRef(true);
     SP_REACT.useLayoutEffect(() => {
@@ -16252,7 +16252,7 @@ function Hero({ overview, details, restyle, clean }) {
     const unifideckSize = useUnifideckSize(game.appId, game.isShortcut && typeof uniInstalled === 'boolean', uniInstalled === true, restyle);
     // Unifideck's own word for the size item, read from its hidden row in this page (its plugin does the translating).
     const heroRef = SP_REACT.useRef(null);
-    // Game Glance PS5: the game sheet (under the page) is built only once the page has opened and answers buttons; building
+    // Shattered Home: the game sheet (under the page) is built only once the page has opened and answers buttons; building
     // its rows of images with the page held the page's first frame (and the controller) back.
     const [sheetReady, setSheetReady] = SP_REACT.useState(false);
     SP_REACT.useEffect(() => {
@@ -16260,12 +16260,12 @@ function Hero({ overview, details, restyle, clean }) {
         const timer = setTimeout(() => setSheetReady(true), 1400);
         return () => clearTimeout(timer);
     }, [game.appId]);
-    // Game Glance PS5: a page opened another way (the library) is timed too, from its appearing (open timings).
+    // Shattered Home: a page opened another way (the library) is timed too, from its appearing (open timings).
     SP_REACT.useEffect(() => {
         const doc = heroRef.current?.ownerDocument;
         if (doc && !(openTrace && !openTrace.done && openTrace.appId === game.appId))
             startOpenTrace(game.appId, 'other', doc);
-        // Game Glance PS5: the page answers buttons as soon as Steam's fade is over (finishSteamSwitch).
+        // Shattered Home: the page answers buttons as soon as Steam's fade is over (finishSteamSwitch).
         return finishSteamSwitch(heroRef.current);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -16297,10 +16297,10 @@ function Hero({ overview, details, restyle, clean }) {
     // Play on Home (data/launchIntent) the page starts that way, so it never shows before the launch screen.
     const { overlay, hide } = launchSelectors();
     const launching = useLaunchOverlay(heroRef, overlay, hide, game.appId);
-    // Game Glance PS5: our launch animation instead of Steam's launch screen (setting).
+    // Shattered Home: our launch animation instead of Steam's launch screen (setting).
     const { launchAnimation } = useSettings();
     useLaunchShow(heroRef, launching, launchAnimation !== false, game.appId);
-    // Game Glance PS5: opened from Home, the page takes the controller at once (Steam held it back ~1 s).
+    // Shattered Home: opened from Home, the page takes the controller at once (Steam held it back ~1 s).
     usePageFocusGrab(heroRef, game.appId);
     // Opened from Spotlight Home's open transition: the page's new parts (or the whole page) arrive once it is ready.
     const arrival = useOpenArrival(heroRef, game.appId);
@@ -16361,7 +16361,7 @@ function insertHero(ret, innerClass, element, find) {
 }
 
 const ROUTE = '/library/app/:appid';
-const KEY$1 = 'game-glance';
+const KEY$1 = 'shattered-home';
 const warned$1 = new Set();
 function warnOnce$1(result) {
     if (result === 'inserted' || result === 'present' || warned$1.has(result))
@@ -18201,7 +18201,7 @@ function useFriendLastGames(raw, enabled) {
  */
 function useHomeData(focusIndex = 0) {
     const { wishlistDeals, homeRow, homeRowSort, cleanPage, feedTabs, homeRowStyle: rowStyleNow, homeDescription: homeDescNow } = useSettings();
-    // Game Glance PS5: Home's own description (bottom-right) is wanted with the Clean look too.
+    // Shattered Home: Home's own description (bottom-right) is wanted with the Clean look too.
     const wantDescription = !cleanPage || (rowStyleNow === 'ps5' && homeDescNow !== 'off');
     const { games, collection: rowCollection, settled: recentsSettled } = useRowGames(homeRow, homeRowSort);
     const focused = games.length > 0 ? games[Math.min(Math.max(0, focusIndex), games.length - 1)] : null;
@@ -19417,7 +19417,7 @@ function SpotlightHome() {
     // A finger dragging the game cards (useRowDrag), and its flick: a run as well.
     const [dragRunning, setDragRunning] = SP_REACT.useState(false);
     const cycle = useFastCycle(focusIndex, bumperRepeating || directionRepeating || dragRunning);
-    // Game Glance PS5: the background art follows the selection on every step, fast runs included (it used to hold).
+    // Shattered Home: the background art follows the selection on every step, fast runs included (it used to hold).
     const shownAt = heroIndex(data.games.length, focusIndex);
     const shownGame = shownAt === null ? null : data.games[shownAt] ?? null;
     const heldAccent = SP_REACT.useRef(data.accent);
@@ -19456,7 +19456,7 @@ function SpotlightHome() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [resolved, gameIds, data.recentsSettled]);
     const rootRef = SP_REACT.useRef(null);
-    // Game Glance PS5: back from a game's page, the page turns back into Home (the open in reverse; setting).
+    // Shattered Home: back from a game's page, the page turns back into Home (the open in reverse; setting).
     const returned = SP_REACT.useRef(false);
     SP_REACT.useLayoutEffect(() => {
         if (returned.current || !back || !resolved || !restore)
@@ -19639,7 +19639,7 @@ function SpotlightHome() {
             console.warn(`${LOG_PREFIX} Home: opening the selected game failed`, error);
         }
     };
-    // Game Glance PS5: Y on the games starts the selected game at once (its Play pill, as if pressed), with the launch
+    // Shattered Home: Y on the games starts the selected game at once (its Play pill, as if pressed), with the launch
     // animation; a game that cannot start now (not installed, downloading) opens its page instead.
     const lastPlay = SP_REACT.useRef(0);
     const onRecentsPlay = () => {
@@ -20042,7 +20042,7 @@ function createHomePatchManager(deps) {
     };
 }
 
-const KEY = 'game-glance-home';
+const KEY = 'shattered-home-home';
 const warned = new Set();
 // Each kind of problem is logged once: Decky re-runs the patch on every router render.
 const warnOnce = (message, error) => {
@@ -20127,7 +20127,7 @@ function patchHomePage() {
 }
 
 /**
- * Game Glance's screensaver: its timings, its canvas and its stylesheet. Pure. Steam's Game Slideshow (probed on the
+ * Shattered Home's screensaver: its timings, its canvas and its stylesheet. Pure. Steam's Game Slideshow (probed on the
  * Ally, 2026-10-16) shows a slide for 20 s, crossfades over 2 s, drifts the art over 30 s (scale 1.035) and draws it in
  * a frame 100vw x 80vh with black bars; ours keeps the timings and drift, with Home's games, art and logo, the art filling
  * the whole screen.
@@ -20444,7 +20444,7 @@ function ScreensaverView({ doc, options }) {
 }
 /**
  * Always mounted (a Decky global component in Big Picture's window): while Steam's screensaver is on and the Screensaver
- * setting is on, draws Game Glance's slideshow over Steam's in the screensaver's window. Steam's Bouncing Logo (a web
+ * setting is on, draws Shattered Home's slideshow over Steam's in the screensaver's window. Steam's Bouncing Logo (a web
  * page, no slideshow window) is left alone.
  */
 function ScreensaverHost() {
@@ -20471,7 +20471,7 @@ function ScreensaverHost() {
  * the new code shows until Home is opened again. So a load that is not the session's first, with Home on screen, opens
  * Home again once the old copy has gone. The count lives on Steam's window, which outlives the plugin's copies.
  */
-const LOADS = '__gameGlanceLoads';
+const LOADS = '__shatteredHomeLoads';
 /** Counts this load; true when the plugin was loaded before in this Steam session (an update or a reload). */
 function noteLoad(store = globalThis) {
     const before = typeof store[LOADS] === 'number' ? store[LOADS] : 0;
@@ -20518,8 +20518,30 @@ function remountHomeAfterReload(reloaded, deps = defaultDeps) {
     };
 }
 
-const SCREENSAVER_COMPONENT = 'GameGlanceScreensaver';
+const SCREENSAVER_COMPONENT = 'ShatteredHomeScreensaver';
+/** The plugin's previous name. Its settings and cache are carried over by the backend (gameglance migrate). */
+const OLD_PLUGIN_NAME = 'Game' + ' Glance';
+/**
+ * Shattered Home replaces the plugin it was renamed from: once it has started, the old one (still installed beside it after
+ * the switch) is uninstalled through Decky, so the two never draw Home together. Only when Decky lists it as installed.
+ */
+function removeOldPlugin() {
+    const timer = setTimeout(async () => {
+        try {
+            const listed = globalThis.DeckyPluginLoader?.plugins;
+            if (!Array.isArray(listed) || !listed.some((p) => p?.name === OLD_PLUGIN_NAME))
+                return;
+            await globalThis.DeckyBackend?.call?.('utilities/uninstall_plugin', OLD_PLUGIN_NAME);
+            console.log(`${LOG_PREFIX} removed the old ${OLD_PLUGIN_NAME} plugin`);
+        }
+        catch (error) {
+            console.warn(`${LOG_PREFIX} could not remove the old ${OLD_PLUGIN_NAME} plugin`, error);
+        }
+    }, 2500);
+    return () => clearTimeout(timer);
+}
 var index = definePlugin(() => {
+    const stopRemovingOld = removeOldPlugin();
     settings.load().catch((error) => console.error(`${LOG_PREFIX} failed to load settings`, error));
     void getSteamLanguage(); // resolve early so game pages render in the right locale immediately
     const unpatch = patchGamePage();
@@ -20537,6 +20559,7 @@ var index = definePlugin(() => {
         alwaysRender: true,
         icon: SP_JSX.jsx(FaGamepad, {}),
         onDismount() {
+            stopRemovingOld();
             // Each step on its own: one that throws must not leave the others applied.
             const steps = [
                 ['game page unpatch', unpatch],
