@@ -29,6 +29,8 @@ jobs:
           mkdir -p out/shattered-home
           cp -r plugin.json package.json main.py dist py_modules LICENSE THIRD_PARTY_LICENSES.md out/shattered-home/
           (cd out && zip -rq ../shattered-home.zip shattered-home)
+          # One-time bridge: Game Glance's last update, which switches it to Shattered Home (attached while bridge/ exists).
+          if [ -d bridge/game-glance ]; then (cd bridge && zip -rq ../game-glance.zip game-glance); fi
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -37,10 +39,12 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             # Same version uploaded again (a file that came late): refresh the release's zip with the newest files.
             gh release upload "$tag" shattered-home.zip --clobber
+            if [ -f game-glance.zip ]; then gh release upload "$tag" game-glance.zip --clobber; fi
             echo "Release $tag refreshed"
             exit 0
           fi
-          gh release create "$tag" shattered-home.zip \
+          assets="shattered-home.zip"; if [ -f game-glance.zip ]; then assets="$assets game-glance.zip"; fi
+          gh release create "$tag" $assets \
             --title "Shattered Home v${{ steps.v.outputs.version }}" \
             --notes "Shattered Home." \
             --target "$(git rev-parse HEAD)"
