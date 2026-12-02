@@ -15255,6 +15255,7 @@ const GS_CSS = `
 .gs-root { position: fixed; inset: 0; z-index: 9000; pointer-events: none; --u: min(calc(100vw / 1280), calc(100vh / 800)); font-family: inherit; color: #fff; }
 .gs-dim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4,6,10,.55), rgba(4,6,10,.86) 45%, rgba(4,6,10,.94)); opacity: 0; transition: opacity ${GS_SHEET_MS}ms ease; }
 .gs-up .gs-dim { opacity: 1; }
+:root:has(.gs-root.gs-up) .gg-status-host { opacity: 0 !important; visibility: hidden !important; transition: opacity 160ms ease, visibility 0s 160ms !important; }
 .gs-slide { position: absolute; inset: 0; transform: translateY(100vh); opacity: 0; transition: transform ${GS_SHEET_MS}ms cubic-bezier(.2,.8,.2,1), opacity ${GS_SHEET_MS}ms ease; will-change: transform; }
 .gs-up .gs-slide { opacity: 1; transform: none; }
 .gs-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; box-sizing: border-box;
