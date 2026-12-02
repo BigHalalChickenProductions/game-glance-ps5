@@ -5683,8 +5683,9 @@ function buildThemeCss(classes, options = {}) {
             flex: 1 1 auto !important; min-width: 0 !important; min-height: 0 !important; height: 100% !important; color: #ffffff !important;
             font-size: ${u(16)} !important; padding: ${u(8)} ${u(16)} !important; `),
         rule$1(playButton && `${playButton} [role="button"] > div`, ` font-size: ${u(16)} !important; `),
-        rule$1(playButton && `${playButton} [role="button"] + [role="button"]`, ` flex: 0 0 ${u(38)} !important; width: ${u(38)} !important; padding: 0 !important;
-            display: flex !important; align-items: center !important; justify-content: center !important; border-left: 1px solid rgba(4, 17, 12, 0.25) !important; `),
+        // Shattered Home: no "Play from" arrow on the page's Play pill either (as on Home). Gone, not just unseen: a hidden
+        // arrow still took the controller's focus between Play and the circles.
+        rule$1(playButton && `${playButton} [role="button"] + [role="button"]`, ` display: none !important; `),
         rule$1(playButton && `${NOT_MOUSE} ${playButton} [role="button"].gpfocus`, ` background: rgba(255, 255, 255, 0.28) !important; `),
         rule$1(appButtons, ` margin-left: 0 !important; gap: var(--gg-gap) !important; `),
         rule$1(appButtons && `${appButtons} > *`, ` margin: 0 !important; padding: 0 !important; `),
@@ -6057,7 +6058,8 @@ function restyleRules({ header, details, root, play, shared }, layout, heroFit) 
         // The label bold like Home's (Steam's own class sets 500), so nothing changes at the open transition's hand-over.
         rule$1(playButton && `${playButton} [role="button"] > div`, ` ${pageType('playLabel', d, true)} color: #ffffff !important; `),
         rule$1(playButton && `${playButton} [role="button"] svg`, ` width: ${d(PAGE_LAYOUT.pill.icon)} !important; height: ${d(PAGE_LAYOUT.pill.icon)} !important; margin-right: ${d(PAGE_LAYOUT.pill.iconGap)} !important; `),
-        rule$1(playButton && `${playButton} [role="button"] + [role="button"]`, ` flex: 0 0 ${d(PAGE_LAYOUT.playArrow.w)} !important; width: ${d(PAGE_LAYOUT.playArrow.w)} !important; padding: 0 !important; `),
+        // Shattered Home: the "Play from" arrow is removed from the page's Play pill (not focusable either; Home has none).
+        rule$1(playButton && `${playButton} [role="button"] + [role="button"]`, ` display: none !important; `),
         rule$1(playButton && `${playButton} [role="button"] + [role="button"] svg`, ` width: ${d(PAGE_LAYOUT.playArrow.glyph)} !important; height: ${d(PAGE_LAYOUT.playArrow.glyph)} !important; `),
         // Its ring is Home's: 1 d unit (1 canvas px on Home), never 1 px, which is drawn on whole device px (2 at the Ally's
         // 2.32) and read brighter than Home's as the open transition handed over (Michael on the Ally). Not the cloud: placed
@@ -16193,7 +16195,6 @@ function GameSheet({ ready = true, doc, game, overview, details, description, lo
                         return section(id, 'Length & compatibility', track(r, compatCards(r)));
                     return null;
                 }) }) }),
-            raised && !panel && SP_JSX.jsx("div", { className: "gs-close", onClick: lower, children: "\u2715" }),
             panelView()
         ] }), doc.body);
 }
