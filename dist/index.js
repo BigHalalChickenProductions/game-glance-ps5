@@ -20593,26 +20593,21 @@ function buildSteamSettingsCss(modules, dialog) {
             out.push(`${top}:is(.gpfocus, :focus-within) { background: rgba(255, 255, 255, 0.11) !important; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 10px 28px -12px rgba(0, 0, 0, 0.8) !important; }`);
             out.push(`${root} ${content} ${field} ${field} { background: transparent !important; border: none !important; box-shadow: none !important; }`);
         }
-        const toggle = c(dialog, 'Toggle');
-        const on = c(dialog, 'On');
-        const rail = c(dialog, 'ToggleRail');
-        const knob = c(dialog, 'ToggleSwitch');
-        if (toggle && on && rail)
-            out.push(`${root} ${content} ${toggle}${on} ${rail} { background: rgba(255, 255, 255, 0.92) !important; }`);
-        if (toggle && on && knob)
-            out.push(`${root} ${content} ${toggle}${on} ${knob} { background: #10151e !important; }`);
     }
     return out.join('\n');
 }
-let steamSettingsCssCache = null;
+let steamSettingsCssCache = '';
+/**
+ * The style, built once Steam's Settings code is loaded. Steam loads that code only when Settings is first opened, so an
+ * empty answer is not kept: it is asked again (CSS Loader happened to load it early, which is why the style needed it).
+ */
 function steamSettingsCss() {
-    if (steamSettingsCssCache === null) {
+    if (steamSettingsCssCache === '') {
         try {
             steamSettingsCssCache = buildSteamSettingsCss(steamSettingsModules(), DFL.gamepadDialogClasses);
         }
         catch (error) {
             console.warn(`${LOG_PREFIX} Steam Settings style unavailable`, error);
-            steamSettingsCssCache = '';
         }
     }
     return steamSettingsCssCache;
@@ -20620,8 +20615,31 @@ function steamSettingsCss() {
 /** Steam's Settings pages in Shattered Home's look (setting steamSettingsStyle), drawn while the plugin runs. */
 function SteamSettingsStyle() {
     const { steamSettingsStyle } = useSettings();
-    const css = steamSettingsStyle === false ? '' : steamSettingsCss();
-    return css ? SP_JSX.jsx("style", { children: css }) : null;
+    const on = steamSettingsStyle !== false;
+    const [css, setCss] = SP_REACT.useState(() => (on ? steamSettingsCss() : ''));
+    SP_REACT.useEffect(() => {
+        if (!on || css !== '')
+            return;
+        // Until Steam's Settings code is there: look again while Settings is open (each second, nothing elsewhere).
+        const timer = setInterval(() => {
+            let path = '';
+            try {
+                path = String(DFL.Router?.WindowStore?.GamepadUIMainWindowInstance?.m_history?.location?.pathname ?? '');
+            }
+            catch {
+                // unknown: look anyway
+            }
+            if (path !== '' && !path.startsWith('/settings'))
+                return;
+            const built = steamSettingsCss();
+            if (built !== '') {
+                setCss(built);
+                clearInterval(timer);
+            }
+        }, 1000);
+        return () => clearInterval(timer);
+    }, [on, css]);
+    return on && css ? SP_JSX.jsx("style", { children: css }) : null;
 }
 /** The plugin's previous name. Its settings and cache are carried over by the backend (gameglance migrate). */
 const OLD_PLUGIN_NAME = 'Game' + ' Glance';
