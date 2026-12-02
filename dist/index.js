@@ -3562,7 +3562,7 @@ function readScreensaverOptions(raw) {
 }
 
 const KEY$2 = 'settings';
-const DEFAULTS = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, statusAvatar: false, gameLogo: false, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', playButtonStyle: 'glass', homeDescription: 'glass', launchAnimation: true, backAnimation: true, gameSheet: true, openAnimation: 'smooth', homeGrayUninstalled: true, heroFit: 'fill', feedTabs: FEED_TABS_DEFAULT, screensaver: SCREENSAVER_DEFAULTS };
+const DEFAULTS = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, statusAvatar: false, gameLogo: false, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', playButtonStyle: 'glass', homeDescription: 'glass', launchAnimation: true, backAnimation: true, gameSheet: true, openAnimation: 'smooth', homeGrayUninstalled: true, heroFit: 'fill', feedTabs: FEED_TABS_DEFAULT, screensaver: SCREENSAVER_DEFAULTS, steamSettingsStyle: true };
 function createSettingsStore(kv) {
     let current = { ...DEFAULTS };
     let retained = {};
@@ -3588,6 +3588,7 @@ function createSettingsStore(kv) {
                 homeStatusBar: pick('homeStatusBar'),
                 statusAvatar: pick('statusAvatar'),
                 gameLogo: pick('gameLogo'),
+                steamSettingsStyle: pick('steamSettingsStyle'),
                 homeRow: typeof raw?.homeRow === 'string' && raw.homeRow !== '' ? raw.homeRow : DEFAULTS.homeRow,
                 homeRowSort: rowSortOf(raw?.homeRowSort),
                 homeRowStyle: rowStyleOf(raw?.homeRowStyle),
@@ -3712,6 +3713,11 @@ function createSettingsStore(kv) {
             current = { ...current, gameLogo };
             emit();
             await persist({ gameLogo });
+        },
+        async setSteamSettingsStyle(steamSettingsStyle) {
+            current = { ...current, steamSettingsStyle };
+            emit();
+            await persist({ steamSettingsStyle });
         },
         /** One or more screensaver options. */
         async setScreensaver(change) {
@@ -4341,7 +4347,7 @@ const HERO_FIT_COPY = {
     fit: 'Shows the whole art at the top, with a blurred copy behind it.',
 };
 function SettingsPanel() {
-    const { enabled, autoPreload, spotlightHome, wishlistDeals, cleanPage, homeStatusBar, statusAvatar, gameLogo, homeRow, homeRowSort, homeRowStyle, playButtonStyle, homeDescription, launchAnimation, backAnimation, gameSheet, openAnimation, homeGrayUninstalled, heroFit, feedTabs, screensaver } = useSettings();
+    const { enabled, autoPreload, spotlightHome, wishlistDeals, cleanPage, homeStatusBar, statusAvatar, gameLogo, homeRow, homeRowSort, homeRowStyle, playButtonStyle, homeDescription, launchAnimation, backAnimation, gameSheet, openAnimation, homeGrayUninstalled, heroFit, feedTabs, screensaver, steamSettingsStyle } = useSettings();
     // Read when the panel opens, so a collection made since shows up.
     const collections = SP_REACT.useMemo(steamHomeCollections, []);
     const rowChosen = collections.some((c) => c.id === homeRow) ? homeRow : RECENT_ROW;
@@ -4398,46 +4404,7 @@ function SettingsPanel() {
         friends: (SP_JSX.jsx(DFL.ToggleField, { label: "Friends", description: "What your friends are playing, and what is trending among them.", checked: feedTabs.friends, onChange: (value) => settings.setFeedTab('friends', value) })),
         recommended: (SP_JSX.jsx(DFL.ToggleField, { label: "Recommended", description: "Games from your library to play next.", checked: feedTabs.recommended, onChange: (value) => settings.setFeedTab('recommended', value) })),
     };
-    // Shattered Home: the menu, sections in the order people look for things. Every setting stays on the first screen;
-    // a row is only left out while the setting it depends on is off (as before).
-    const row = (el, key) => SP_JSX.jsx(DFL.PanelSectionRow, { children: el }, key);
-    const homeOn = spotlightHome;
-    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [
-            SP_JSX.jsx(MenuHeader, { enabled, spotlightHome, openAnimation, homeRowStyle }),
-            SP_JSX.jsxs(DFL.PanelSection, { title: "General", children: [
-                    row(spotlightRow.spotlightHome, 'spotlightHome'),
-                    row(SP_JSX.jsx(DFL.ToggleField, { label: "Shattered Home game page", description: "Full-art game pages with your stats and HowLongToBeat. Off: Steam's own game page.", checked: enabled, onChange: (value) => settings.setEnabled(value) }), 'enabled'),
-                ] }),
-            homeOn && SP_JSX.jsxs(DFL.PanelSection, { title: "Home", children: [
-                    row(spotlightRow.gamesRow, 'gamesRow'),
-                    rowChosen !== RECENT_ROW && row(spotlightRow.rowSort, 'rowSort'),
-                    row(spotlightRow.rowStyle, 'rowStyle'),
-                    homeRowStyle === 'ps5' && row(spotlightRow.description, 'description'),
-                    row(spotlightRow.grayUninstalled, 'grayUninstalled'),
-                    row(spotlightRow.statusBar, 'statusBar'),
-                    homeStatusBar && row(spotlightRow.statusAvatar, 'statusAvatar'),
-                ] }),
-            homeOn && SP_JSX.jsxs(DFL.PanelSection, { title: "Below Home", children: [
-                    row(spotlightRow.news, 'news'),
-                    row(spotlightRow.friends, 'friends'),
-                    row(spotlightRow.recommended, 'recommended'),
-                    feedTabs.recommended && row(spotlightRow.wishlistDeals, 'wishlistDeals'),
-                ] }),
-            SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [
-                    row(SP_JSX.jsx(DFL.ToggleField, { label: "Game sheet", description: "Press Down at the bottom of a game's page for its trailers, your stuff, community content, game info and length. Off: Steam's tabs.", checked: gameSheet, onChange: (value) => settings.setGameSheet(value) }), 'gameSheet'),
-                    enabled && row(SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom (Play, your stats, the store) over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }), 'cleanPage'),
-                ] }),
-            SP_JSX.jsxs(DFL.PanelSection, { title: "Animations", children: [
-                    homeOn && row(spotlightRow.openAnimation, 'openAnimation'),
-                    homeOn && row(spotlightRow.backAnimation, 'backAnimation'),
-                    row(SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "When a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }), 'launchAnimation'),
-                ] }),
-            SP_JSX.jsxs(DFL.PanelSection, { title: "Look", children: [
-                    row(SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "The game's logo instead of its name, on Home and the game page.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }), 'gameLogo'),
-                    row(SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }), 'heroFit'),
-                    row(SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour." : "Glass: see-through, like the page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }), 'playButtonStyle'),
-                ] }),
-            SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Shattered Home screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
+    return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSection, { title: "Game page", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Shattered Home", checked: enabled, onChange: (value) => settings.setEnabled(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Launch animation", description: "On: when a game starts, its logo glides to the middle over its darkened art, with \"Launching\". Off: Steam's own launch screen.", checked: launchAnimation, onChange: (value) => settings.setLaunchAnimation(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game sheet", description: "On: Down from the bottom of a game's page raises a sheet with its trailers and screenshots, your stuff, community content and game info, in place of Steam's tabs. Off: Steam's tabs.", checked: gameSheet, onChange: (value) => settings.setGameSheet(value) }) }), enabled && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Clean look", description: "One row at the bottom: Play, your stats and the store, over the full art. No description or HowLongToBeat cards.", checked: cleanPage, onChange: (value) => settings.setCleanPage(value) }) }))] }), SP_JSX.jsx(DFL.PanelSection, { title: "Home page", children: spotlightRows({ spotlightHome, homeStatusBar, feedTabs, homeRowStyle }, rowChosen !== RECENT_ROW).map((row) => (SP_JSX.jsx(DFL.PanelSectionRow, { children: spotlightRow[row] }, row))) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Appearance", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Game logo", description: "Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name.", checked: gameLogo, onChange: (value) => settings.setGameLogo(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Hero art", description: HERO_FIT_COPY[heroFit], menuLabel: "Hero art", rgOptions: HERO_FITS.map((fit) => ({ data: fit, label: fit === 'fill' ? 'Fill' : 'Fit' })), selectedOption: heroFit, onChange: (option) => settings.setHeroFit(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.DropdownItem, { label: "Play button", description: playButtonStyle === 'colored' ? "Colored: filled with the game's colour, as before." : "Glass: see-through, like the game page's other buttons.", menuLabel: "Play button", rgOptions: [{ data: 'glass', label: 'Glass' }, { data: 'colored', label: 'Colored' }], selectedOption: playButtonStyle, onChange: (option) => settings.setPlayButtonStyle(option.data) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Steam Settings style", description: "Gives Steam's own Settings pages the Shattered Home look: glass cards and white highlight pills. Off: Steam's usual look.", checked: steamSettingsStyle !== false, onChange: (value) => settings.setSteamSettingsStyle(value) }) })] }), SP_JSX.jsx(DFL.PanelSection, { title: "Screensaver", children: !screensaverAvailable() ? (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Needs a newer Steam client, one with the screensaver (Settings \u2192 Customization \u2192 Screensaver)." })) : (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Shattered Home screensaver", description: "Steam's Game Slideshow with the games of your Games row and their custom art, filling the screen. Turn off the logo, status bar and stats for only the art. Off returns Steam's own.", checked: screensaver.enabled, onChange: (value) => settings.setScreensaver({ enabled: value }) }) }), screensaver.enabled && (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Logo", description: "The game's logo at the bottom-left, as on Home (its name when it has none).", checked: screensaver.logo, onChange: (value) => settings.setScreensaver({ logo: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right.", checked: screensaver.statusBar, onChange: (value) => settings.setScreensaver({ statusBar: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Stats", description: "A small card at the bottom-right: your play time, the HowLongToBeat time you are working toward and your achievements.", checked: screensaver.stats, onChange: (value) => settings.setScreensaver({ stats: value }) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: previewScreensaver, children: "Preview" }) })] }))] })) }), SP_JSX.jsx(DFL.PanelSection, { title: "HowLongToBeat match", children: game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs(DFL.PanelSectionRow, { children: [SP_JSX.jsx("div", { children: game.name }), SP_JSX.jsx("div", { style: { opacity: 0.7, fontSize: '12px' }, children: match })] }), hltb?.status === 'found' && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => DFL.Navigation.NavigateToExternalWeb(`https://howlongtobeat.com/game/${hltb.gameId}`), children: "Open on HowLongToBeat" }) })), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.TextField, { label: "HowLongToBeat link or ID", value: input, onChange: (e) => setInput(e.target.value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: save, children: "Use this game" }) }), overrideId !== null && (SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: remove, children: "Remove override" }) }))] })) : (SP_JSX.jsx(DFL.PanelSectionRow, { children: "Open a game page first." })) }), SP_JSX.jsxs(DFL.PanelSection, { title: "Data", children: [SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ToggleField, { label: "Pre-load new games automatically", description: "Checks for new installs every 30 minutes and fetches their game info.", checked: autoPreload, onChange: (value) => settings.setAutoPreload(value) }) }), SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", description: fetching.running
                                 ? `${fetching.found} found so far. You can close this menu.`
                                 : 'Fills in times and descriptions for every installed game, about one per second.', onClick: () => (fetching.running ? fetchAll.stop() : void fetchAll.start()), children: fetching.running
                                 ? `Stop (${fetching.done} / ${fetching.total || '…'})`
@@ -4446,34 +4413,12 @@ function SettingsPanel() {
                                 toaster.toast({ title: PLUGIN_NAME, body: 'Cached data cleared.' });
                             }, children: "Clear cached data" }) })] }), SP_JSX.jsx(UpdatesSection, {}), SP_JSX.jsx(DeveloperSection, {})] }));
 }
-/** The top of the menu: the plugin's name, version and what it is set to, at a glance. */
-function MenuHeader({ enabled, spotlightHome, openAnimation, homeRowStyle }) {
-    const [version, setVersion] = SP_REACT.useState('');
-    SP_REACT.useEffect(() => {
-        let live = true;
-        getVersion$1().then((v) => { if (live && typeof v === 'string') setVersion(v); }, () => { });
-        return () => { live = false; };
-    }, []);
-    const chips = [
-        spotlightHome ? 'Home on' : "Steam's Home",
-        spotlightHome ? `${{ steam: 'Steam', spotlight: 'Spotlight', minimal: 'Minimal', ps5: 'PS5' }[homeRowStyle] ?? 'Steam'} row` : null,
-        enabled ? 'Game page on' : "Steam's game page",
-        spotlightHome ? (openAnimation === 'smooth' ? 'Smooth opening' : 'Fast opening') : null,
-    ].filter(Boolean);
-    const on = enabled || spotlightHome;
-    return SP_JSX.jsx(DFL.PanelSection, { children: SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsxs("div", { style: { padding: '12px 14px', borderRadius: 10, background: 'linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.02))', border: '1px solid rgba(255,255,255,0.10)' }, children: [
-                    SP_JSX.jsxs("div", { style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }, children: [
-                            SP_JSX.jsx("div", { style: { fontSize: 18, fontWeight: 700, color: '#fff' }, children: PLUGIN_NAME }),
-                            version && SP_JSX.jsx("div", { style: { fontSize: 12, opacity: 0.6 }, children: `v${version}` }),
-                        ] }),
-                    SP_JSX.jsx("div", { style: { display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }, children: chips.map((c) => SP_JSX.jsx("span", { style: { fontSize: 11, padding: '3px 8px', borderRadius: 999, background: on ? 'rgba(255,255,255,0.12)' : 'rgba(255,80,80,0.18)', color: '#fff' }, children: c }, c)) }),
-                ] }) }) });
-}
 /** Developer tools, folded away at the bottom of the menu: the game-opening timings, for troubleshooting. */
 function DeveloperSection() {
     const [open, setOpen] = SP_REACT.useState(false);
     return SP_JSX.jsxs(DFL.PanelSection, { title: "Developer", children: [
             SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => setOpen(!open), children: open ? 'Hide developer tools' : 'Show developer tools' }) }),
+            open && SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: 12, opacity: 0.8 }, children: `Steam Settings style: ${steamSettingsModules().length} class map(s) found, ${steamSettingsCss().length} characters of style` }) }),
             open && SP_JSX.jsx(OpenTraceList, {}),
         ] });
 }
@@ -20590,6 +20535,94 @@ function remountHomeAfterReload(reloaded, deps = defaultDeps) {
 }
 
 const SCREENSAVER_COMPONENT = 'ShatteredHomeScreensaver';
+const SETTINGS_STYLE_COMPONENT = 'ShatteredHomeSettingsStyle';
+/**
+ * Steam's settings-page class maps: every module with the paged-settings keys (the desktop one in dialogs.js, and the
+ * gamepad UI's own when it has one). Looked up by key, so a Steam update that renames them only turns the style off.
+ */
+function steamSettingsModules() {
+    const isPaged = (m) => m && typeof m === 'object' && typeof m.PagedSettingsDialog_PageListItem === 'string' && typeof m.PagedSettingsDialog_PageContent === 'string' && typeof m.Active === 'string';
+    const found = [];
+    try {
+        for (const m of DFL.findAllModules?.(isPaged) ?? [])
+            if (!found.some((f) => f.PagedSettingsDialog_PageListItem === m.PagedSettingsDialog_PageListItem))
+                found.push(m);
+    }
+    catch {
+        // none
+    }
+    if (found.length === 0) {
+        const one = safeFind(isPaged);
+        if (one)
+            found.push(one);
+    }
+    return found;
+}
+/**
+ * Shattered Home's look for Steam's Settings: the dark backdrop of Home, the page list as rounded pills (the open page a
+ * glass pill, the focused one Home's white pill), and each setting on its own glass card with Home's white focus ring.
+ * Same layout, same rows, nothing moved or hidden. Pure in the class maps; '' when Steam's classes are unknown.
+ */
+function buildSteamSettingsCss(modules, dialog) {
+    const c = (m, k) => (m && typeof m[k] === 'string' && m[k] !== '' ? `.${m[k].split(' ').join('.')}` : null);
+    const out = [];
+    const field = c(dialog, 'Field');
+    for (const m of modules) {
+        const root = c(m, 'PagedSettingsDialog');
+        const listCol = c(m, 'PagedSettingsDialog_PageListColumn');
+        const item = c(m, 'PagedSettingsDialog_PageListItem');
+        const active = c(m, 'Active');
+        const content = c(m, 'PagedSettingsDialog_PageContent');
+        const sep = c(m, 'PageListSeparator');
+        if (!root || !item || !content)
+            continue;
+        out.push(`${root} { background: radial-gradient(120% 90% at 100% 0%, rgba(120, 150, 220, 0.16), transparent 60%), linear-gradient(180deg, #0f141d 0%, #07090d 100%) !important; }`);
+        if (listCol)
+            out.push(`${root} ${listCol} { background: rgba(255, 255, 255, 0.035) !important; border-right: 1px solid rgba(255, 255, 255, 0.06) !important; }`);
+        out.push(`${root} ${item} { border-radius: 14px !important; margin: 3px 10px !important; color: rgba(255, 255, 255, 0.72) !important; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease, box-shadow 160ms ease !important; }`);
+        out.push(`${root} ${item} svg { fill: currentColor; }`);
+        if (active)
+            out.push(`${root} ${item}${active} { background: rgba(255, 255, 255, 0.13) !important; color: #ffffff !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important; }`);
+        out.push(`${root} ${item}:is(.gpfocus, :focus-visible) { background: rgba(255, 255, 255, 0.94) !important; color: #0b0f17 !important; box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.8) !important; transform: scale(1.02); }`);
+        if (sep)
+            out.push(`${root} ${sep} { background: rgba(255, 255, 255, 0.08) !important; margin-left: 18px !important; margin-right: 18px !important; }`);
+        if (field) {
+            const top = `${root} ${content} ${field}:not(${field} ${field})`;
+            out.push(`${top} { background: rgba(255, 255, 255, 0.045) !important; border: 1px solid rgba(255, 255, 255, 0.06) !important; border-radius: 14px !important; margin-bottom: 8px !important; padding-left: 16px !important; padding-right: 16px !important; transition: background-color 160ms ease, box-shadow 160ms ease !important; }`);
+            out.push(`${top}::after { display: none !important; }`);
+            out.push(`${top}:is(.gpfocus, :focus-within) { background: rgba(255, 255, 255, 0.11) !important; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 10px 28px -12px rgba(0, 0, 0, 0.8) !important; }`);
+            out.push(`${root} ${content} ${field} ${field} { background: transparent !important; border: none !important; box-shadow: none !important; }`);
+        }
+        const toggle = c(dialog, 'Toggle');
+        const on = c(dialog, 'On');
+        const rail = c(dialog, 'ToggleRail');
+        const knob = c(dialog, 'ToggleSwitch');
+        if (toggle && on && rail)
+            out.push(`${root} ${content} ${toggle}${on} ${rail} { background: rgba(255, 255, 255, 0.92) !important; }`);
+        if (toggle && on && knob)
+            out.push(`${root} ${content} ${toggle}${on} ${knob} { background: #10151e !important; }`);
+    }
+    return out.join('\n');
+}
+let steamSettingsCssCache = null;
+function steamSettingsCss() {
+    if (steamSettingsCssCache === null) {
+        try {
+            steamSettingsCssCache = buildSteamSettingsCss(steamSettingsModules(), DFL.gamepadDialogClasses);
+        }
+        catch (error) {
+            console.warn(`${LOG_PREFIX} Steam Settings style unavailable`, error);
+            steamSettingsCssCache = '';
+        }
+    }
+    return steamSettingsCssCache;
+}
+/** Steam's Settings pages in Shattered Home's look (setting steamSettingsStyle), drawn while the plugin runs. */
+function SteamSettingsStyle() {
+    const { steamSettingsStyle } = useSettings();
+    const css = steamSettingsStyle === false ? '' : steamSettingsCss();
+    return css ? SP_JSX.jsx("style", { children: css }) : null;
+}
 /** The plugin's previous name. Its settings and cache are carried over by the backend (gameglance migrate). */
 const OLD_PLUGIN_NAME = 'Game' + ' Glance';
 /**
@@ -20619,6 +20652,7 @@ var index = definePlugin(() => {
     const unpatchHome = patchHomePage(); // never throws; applied after and independent of the game page patch
     const cancelRemount = remountHomeAfterReload(noteLoad()); // an update: Home on screen is redrawn by this copy
     routerHook.addGlobalComponent(SCREENSAVER_COMPONENT, ScreensaverHost); // draws only while Steam's screensaver is on
+    routerHook.addGlobalComponent(SETTINGS_STYLE_COMPONENT, SteamSettingsStyle);
     const stopAutoPreload = startAutoPreload();
     const stopUpdateChecks = startUpdateChecks(); // quiet: once now (a day-old answer is reused), then daily
     console.log(`${LOG_PREFIX} loaded`);
@@ -20637,6 +20671,7 @@ var index = definePlugin(() => {
                 ['Home unpatch', unpatchHome],
                 ['Home reopen cancel', cancelRemount],
                 ['screensaver remove', () => routerHook.removeGlobalComponent(SCREENSAVER_COMPONENT)],
+                ['Settings style remove', () => routerHook.removeGlobalComponent(SETTINGS_STYLE_COMPONENT)],
                 ['auto preload stop', stopAutoPreload],
                 ['update checks stop', stopUpdateChecks],
                 ['downloads stop', stopDownloads],
