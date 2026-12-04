@@ -19629,19 +19629,70 @@ function VolumeIcon({ level }) {
  * The slider. Focus lands on it from the top bar (Right past the weather); A takes hold (as consoles do, so moving past
  * it never changes the volume), then Left/Right change it 5% a step and A or B let go. A finger drags it.
  */
+/**
+ * Steam's own volume pop-up (the bar that drops in at the top-left when the volume buttons are pressed): its class, found
+ * by its rule (ui.css: z-index 7000, 268 px wide, absolute at 8/8) since the name is a build hash. Hidden while Home's
+ * slider is there to show the volume instead.
+ */
+function volumePopinClass(cssText) {
+    const m = /^\.([\w-]+)\s*\{([^{}]*)\}$/.exec(String(cssText).trim());
+    if (!m)
+        return null;
+    const body = m[2];
+    return /z-index:\s*7000/.test(body) && /width:\s*268px/.test(body) && /position:\s*absolute/.test(body) ? m[1] : null;
+}
+function useVolumePopinClass(doc) {
+    const [cls, setCls] = SP_REACT.useState('');
+    SP_REACT.useEffect(() => {
+        if (!doc)
+            return;
+        for (const sheet of doc.styleSheets) {
+            let rules;
+            try {
+                rules = sheet.cssRules;
+            }
+            catch {
+                continue;
+            }
+            for (const rule of rules) {
+                const found = volumePopinClass(rule.cssText);
+                if (found) {
+                    setCls(found);
+                    return;
+                }
+            }
+        }
+    }, [doc]);
+    return cls;
+}
 function HomeVolume({ onLeft, onDown, volRef }) {
     const { volume, set } = useSteamVolume(true);
     const [held, setHeld] = SP_REACT.useState(false);
+    const [focused, setFocused] = SP_REACT.useState(false);
+    const [dragging, setDragging] = SP_REACT.useState(false);
+    // Shown only while in use: focused, held, dragged, or for two seconds after the volume changes (its buttons, here).
+    const [flash, setFlash] = SP_REACT.useState(false);
+    const last = SP_REACT.useRef(volume);
+    SP_REACT.useEffect(() => {
+        if (last.current !== null && volume !== null && volume !== last.current) {
+            setFlash(true);
+            const timer = setTimeout(() => setFlash(false), 2000);
+            last.current = volume;
+            return () => clearTimeout(timer);
+        }
+        last.current = volume;
+    }, [volume]);
     const trackRef = SP_REACT.useRef(null);
     if (volume === null)
         return null;
+    const shown = focused || held || dragging || flash;
     const fromPointer = (e) => {
         const r = trackRef.current?.getBoundingClientRect();
         if (r && r.width > 0)
             set((e.clientX - r.left) / r.width);
     };
     const pct = Math.round(volume * 100);
-    return SP_JSX.jsx(DFL.Focusable, { className: `gh-volume${held ? ' gh-volume-held' : ''}`, focusClassName: "gh-volume-focus", noFocusRing: true, ref: volRef, onBlur: () => setHeld(false), onOKActionDescription: held ? 'Done' : 'Change volume', onButtonDown: (evt) => {
+    return SP_JSX.jsx(DFL.Focusable, { className: `gh-volume${held ? ' gh-volume-held' : ''}${shown ? '' : ' gh-volume-off'}`, focusClassName: "gh-volume-focus", noFocusRing: true, ref: volRef, onFocus: () => setFocused(true), onBlur: () => { setHeld(false); setFocused(false); }, onOKActionDescription: held ? 'Done' : 'Change volume', onButtonDown: (evt) => {
             const button = Number(evt?.detail?.button);
             const stop = () => { evt.preventDefault?.(); evt.stopPropagation?.(); };
             if (button === 1 || (button === 2 && held)) { // A: take hold / let go; B: let go
@@ -19667,7 +19718,7 @@ function HomeVolume({ onLeft, onDown, volRef }) {
                 setHeld(false);
                 onDown?.(evt);
             }
-        }, children: SP_JSX.jsxs("div", { className: "gh-volume-in", onPointerDown: (e) => { e.stopPropagation?.(); e.currentTarget.setPointerCapture?.(e.pointerId); fromPointer(e); }, onPointerMove: (e) => { if (e.buttons) fromPointer(e); }, children: [
+        }, children: SP_JSX.jsxs("div", { className: "gh-volume-in", onPointerDown: (e) => { e.stopPropagation?.(); e.currentTarget.setPointerCapture?.(e.pointerId); setDragging(true); fromPointer(e); }, onPointerMove: (e) => { if (e.buttons) fromPointer(e); }, onPointerUp: () => setDragging(false), onPointerCancel: () => setDragging(false), children: [
                 SP_JSX.jsx("span", { className: "gh-volume-icon", children: SP_JSX.jsx(VolumeIcon, { level: volume }) }),
                 SP_JSX.jsxs("div", { className: "gh-volume-track", ref: trackRef, children: [
                         SP_JSX.jsx("div", { className: "gh-volume-fill", style: { width: `${pct}%` } }),
@@ -19699,6 +19750,8 @@ const TOPBAR_CSS = `
 .gh-volume.gh-volume-focus .gh-volume-knob, .gh-volume:hover .gh-volume-knob { width: 12px; height: 12px; }
 .gh-volume.gh-volume-focus .gh-volume-pct, .gh-volume-held .gh-volume-pct { opacity: 1; }
 .gh-volume-held { background: rgba(255,255,255,.16); }
+.gh-volume { transition: box-shadow 160ms ease, background-color 160ms ease, opacity 220ms ease, transform 220ms ease; }
+.gh-volume.gh-volume-off { opacity: 0; transform: translate(-50%, -6px); pointer-events: none; }
 .gh-volume-held .gh-volume-track { height: 6px; }
 .gh-volume-held .gh-volume-knob { width: 16px !important; height: 16px !important; }
 `;
@@ -19738,9 +19791,10 @@ function HomeTopBar({ hidden, barRef, onDown }) {
     const chipEl = (key, label, icon, onPress, extra) => (actions.current[key] = onPress, SP_JSX.jsx(DFL.Focusable, { className: "gh-top-chip", "data-chip": key, focusClassName: "gh-top-focus", noFocusRing: true, onActivate: onPress, onClick: onPress, onPointerUp: (e) => { e.stopPropagation?.(); onPress(); }, onOKActionDescription: label, children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [icon, extra ?? SP_JSX.jsx("span", { children: label })] }) }, key));
     const kind = weather ? weatherKind(weather.code, weather.day) : null;
     const volRef = SP_REACT.useRef(null);
+    const popin = useVolumePopinClass(doc);
     return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), doc &&
                 SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gh-topbar-host", style: { position: 'fixed', top: 0, left: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top left', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z + 4500, pointerEvents: 'none', opacity: away ? 0 : 1, transition: 'opacity 200ms' }, children: [
-                        SP_JSX.jsx("style", { children: TOPBAR_CSS }),
+                        SP_JSX.jsx("style", { children: TOPBAR_CSS + (popin && !away ? `\n.${popin} { visibility: hidden !important; }` : '') }),
                         SP_JSX.jsx(DFL.Focusable, { className: "gh-topbar", "flow-children": "row", ref: barRef, onButtonDown: (evt) => {
                                 // Left/Right between the buttons here (Home's own d-pad handling would take them otherwise).
                                 const button = Number(evt?.detail?.button);
