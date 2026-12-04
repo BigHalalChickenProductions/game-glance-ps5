@@ -20686,47 +20686,77 @@ function withAppsItem(out) {
     const newChildren = Array.isArray(children[0]) ? [next, ...children.slice(1)] : next;
     return SP_REACT.cloneElement(out, { children: newChildren });
 }
+/** The Steam window's document, as seen from a marker our global component draws inside it. */
+let mainMenuDoc = null;
+let mainMenuMarker = null;
+function MainMenuProbe() {
+    return SP_JSX.jsx("span", { style: { display: 'none' }, ref: (el) => {
+            if (el) {
+                mainMenuMarker = el;
+                mainMenuDoc = el.ownerDocument;
+            }
+        } });
+}
+const fiberOf = (el) => {
+    const key = el ? Object.keys(el).find((k) => k.startsWith('__reactFiber')) : null;
+    return key ? el[key] : null;
+};
+/** Steam's main menu component: props loggedIn and menuOpen, rendering the items (keys home, library, store…). */
+const isMainMenuFiber = (f) => typeof f?.type === 'function' && f.memoizedProps && typeof f.memoizedProps === 'object' && 'loggedIn' in f.memoizedProps && 'menuOpen' in f.memoizedProps;
+/** Walks the whole React tree of Steam's window (from the marker up to its root, then down) for the main menu. */
+function findMainMenuFibers() {
+    let top = fiberOf(mainMenuMarker);
+    if (!top) {
+        let doc = mainMenuDoc;
+        try {
+            doc ??= DFL.Router?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document ?? null;
+        }
+        catch {
+            // none
+        }
+        const el = doc?.querySelector('#root > *') ?? doc?.body?.firstElementChild ?? null;
+        top = fiberOf(el);
+    }
+    if (!top)
+        return { found: [], scanned: 0, why: 'Steam window not found' };
+    while (top.return)
+        top = top.return;
+    const found = [];
+    const stack = [top];
+    let scanned = 0;
+    while (stack.length && scanned < 400000) {
+        const f = stack.pop();
+        scanned++;
+        if (isMainMenuFiber(f))
+            found.push(f);
+        if (f.sibling)
+            stack.push(f.sibling);
+        if (f.child)
+            stack.push(f.child);
+    }
+    return { found, scanned, why: '' };
+}
+let lastMenuScan = 0;
+let menuMisses = 0;
 function patchMainMenu() {
-    let doc = null;
-    try {
-        doc = DFL.Router?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document ?? null;
-    }
-    catch {
-        doc = null;
-    }
-    if (!doc) {
-        mainMenuState = 'Steam window not found';
+    const now = Date.now();
+    const patched = mainMenuPatches.some(({ owner }) => owner.type?.__shApps);
+    // Look again now and then (the menu can be rebuilt: sign-in, mode change); after many misses, rarely.
+    const wait = patched ? 15000 : menuMisses > 10 ? 30000 : 0;
+    if (now - lastMenuScan < wait)
+        return;
+    lastMenuScan = now;
+    const { found, scanned, why } = findMainMenuFibers();
+    if (why) {
+        mainMenuState = why;
         return;
     }
-    let seen = 0;
-    const menus = doc.querySelectorAll('[role="menu"]');
-    const notes = [];
-    for (const el of menus) {
-        const key = Object.keys(el).find((k) => k.startsWith('__reactFiber'));
-        let fiber = key ? el[key] : null;
-        let list = null;
-        for (let i = 0; fiber && i < 12; i++, fiber = fiber.return) {
-            if (menuItemsOf(fiber.memoizedProps?.children)) {
-                list = fiber;
-                break;
-            }
-        }
-        if (!list) {
-            notes.push('no items');
+    let added = 0;
+    for (const owner of found) {
+        if (owner.type.__shApps) {
+            added++;
             continue;
         }
-        // Steam's menu component (props loggedIn, menuOpen) is a few wrappers (Focusable and its inner parts) above.
-        let owner = list.return;
-        const isMenu = (f) => typeof f?.type === 'function' && f.memoizedProps && typeof f.memoizedProps === 'object' && ('loggedIn' in f.memoizedProps || 'menuOpen' in f.memoizedProps);
-        for (let i = 0; owner && i < 16 && !isMenu(owner); i++)
-            owner = owner.return;
-        if (!isMenu(owner)) {
-            notes.push('items found, menu component not');
-            continue;
-        }
-        seen++;
-        if (owner.type.__shApps)
-            continue;
         const original = owner.type;
         const wrapped = function ShatteredHomeMainMenu(props) {
             const out = original(props);
@@ -20742,11 +20772,10 @@ function patchMainMenu() {
         if (owner.alternate)
             owner.alternate.type = wrapped;
         mainMenuPatches.push({ owner, original });
+        added++;
     }
-    if (seen > 0)
-        mainMenuState = `Apps added to the main menu (${seen})`;
-    else if (!mainMenuState.startsWith('Apps added'))
-        mainMenuState = `main menu not found yet (${menus.length} menus${notes.length ? ': ' + notes.join(', ') : ''})`;
+    menuMisses = added > 0 ? 0 : menuMisses + 1;
+    mainMenuState = added > 0 ? `Apps added to the main menu (${added})` : `main menu not found yet (looked through ${scanned} parts of Steam's screen)`;
 }
 function startMainMenuPatch() {
     patchMainMenu();
@@ -20901,6 +20930,7 @@ var index = definePlugin(() => {
     routerHook.addGlobalComponent(SCREENSAVER_COMPONENT, ScreensaverHost); // draws only while Steam's screensaver is on
     routerHook.addGlobalComponent(SETTINGS_STYLE_COMPONENT, SteamSettingsStyle);
     routerHook.addRoute(APPS_ROUTE, AppsPage);
+    routerHook.addGlobalComponent('ShatteredHomeMenuProbe', MainMenuProbe);
     const stopMainMenu = startMainMenuPatch();
     const stopAutoPreload = startAutoPreload();
     const stopUpdateChecks = startUpdateChecks(); // quiet: once now (a day-old answer is reused), then daily
@@ -20921,7 +20951,7 @@ var index = definePlugin(() => {
                 ['Home reopen cancel', cancelRemount],
                 ['screensaver remove', () => routerHook.removeGlobalComponent(SCREENSAVER_COMPONENT)],
                 ['Settings style remove', () => routerHook.removeGlobalComponent(SETTINGS_STYLE_COMPONENT)],
-                ['Apps remove', () => { stopMainMenu(); routerHook.removeRoute(APPS_ROUTE); }],
+                ['Apps remove', () => { stopMainMenu(); routerHook.removeRoute(APPS_ROUTE); routerHook.removeGlobalComponent('ShatteredHomeMenuProbe'); }],
                 ['auto preload stop', stopAutoPreload],
                 ['update checks stop', stopUpdateChecks],
                 ['downloads stop', stopDownloads],
