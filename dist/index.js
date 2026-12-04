@@ -20699,23 +20699,29 @@ function patchMainMenu() {
         return;
     }
     let seen = 0;
-    for (const el of doc.querySelectorAll('[role="menu"]')) {
+    const menus = doc.querySelectorAll('[role="menu"]');
+    const notes = [];
+    for (const el of menus) {
         const key = Object.keys(el).find((k) => k.startsWith('__reactFiber'));
         let fiber = key ? el[key] : null;
         let list = null;
-        for (let i = 0; fiber && i < 6; i++, fiber = fiber.return) {
+        for (let i = 0; fiber && i < 12; i++, fiber = fiber.return) {
             if (menuItemsOf(fiber.memoizedProps?.children)) {
                 list = fiber;
                 break;
             }
         }
-        if (!list)
+        if (!list) {
+            notes.push('no items');
             continue;
+        }
+        // Steam's menu component (props loggedIn, menuOpen) is a few wrappers (Focusable and its inner parts) above.
         let owner = list.return;
-        for (let i = 0; owner && i < 4 && !(typeof owner.type === 'function' && owner.memoizedProps && 'loggedIn' in owner.memoizedProps); i++)
+        const isMenu = (f) => typeof f?.type === 'function' && f.memoizedProps && typeof f.memoizedProps === 'object' && ('loggedIn' in f.memoizedProps || 'menuOpen' in f.memoizedProps);
+        for (let i = 0; owner && i < 16 && !isMenu(owner); i++)
             owner = owner.return;
-        if (!owner || typeof owner.type !== 'function') {
-            mainMenuState = 'menu found, its component not';
+        if (!isMenu(owner)) {
+            notes.push('items found, menu component not');
             continue;
         }
         seen++;
@@ -20739,8 +20745,8 @@ function patchMainMenu() {
     }
     if (seen > 0)
         mainMenuState = `Apps added to the main menu (${seen})`;
-    else if (mainMenuState === 'not looked yet')
-        mainMenuState = 'main menu not found yet';
+    else if (!mainMenuState.startsWith('Apps added'))
+        mainMenuState = `main menu not found yet (${menus.length} menus${notes.length ? ': ' + notes.join(', ') : ''})`;
 }
 function startMainMenuPatch() {
     patchMainMenu();
