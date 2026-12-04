@@ -3562,7 +3562,7 @@ function readScreensaverOptions(raw) {
 }
 
 const KEY$2 = 'settings';
-const DEFAULTS = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, statusAvatar: false, gameLogo: false, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', playButtonStyle: 'glass', homeDescription: 'glass', launchAnimation: true, backAnimation: true, gameSheet: true, openAnimation: 'smooth', homeGrayUninstalled: true, heroFit: 'fill', feedTabs: FEED_TABS_DEFAULT, screensaver: SCREENSAVER_DEFAULTS, steamSettingsStyle: true };
+const DEFAULTS = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, statusAvatar: false, gameLogo: false, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', playButtonStyle: 'glass', homeDescription: 'glass', launchAnimation: true, backAnimation: true, gameSheet: true, openAnimation: 'smooth', homeGrayUninstalled: true, heroFit: 'fill', feedTabs: FEED_TABS_DEFAULT, screensaver: SCREENSAVER_DEFAULTS, steamSettingsStyle: true, appsCollection: '' };
 function createSettingsStore(kv) {
     let current = { ...DEFAULTS };
     let retained = {};
@@ -3589,6 +3589,7 @@ function createSettingsStore(kv) {
                 statusAvatar: pick('statusAvatar'),
                 gameLogo: pick('gameLogo'),
                 steamSettingsStyle: pick('steamSettingsStyle'),
+                appsCollection: typeof raw?.appsCollection === 'string' ? raw.appsCollection : '',
                 homeRow: typeof raw?.homeRow === 'string' && raw.homeRow !== '' ? raw.homeRow : DEFAULTS.homeRow,
                 homeRowSort: rowSortOf(raw?.homeRowSort),
                 homeRowStyle: rowStyleOf(raw?.homeRowStyle),
@@ -3713,6 +3714,11 @@ function createSettingsStore(kv) {
             current = { ...current, gameLogo };
             emit();
             await persist({ gameLogo });
+        },
+        async setAppsCollection(appsCollection) {
+            current = { ...current, appsCollection };
+            emit();
+            await persist({ appsCollection });
         },
         async setSteamSettingsStyle(steamSettingsStyle) {
             current = { ...current, steamSettingsStyle };
@@ -4418,6 +4424,8 @@ function DeveloperSection() {
     const [open, setOpen] = SP_REACT.useState(false);
     return SP_JSX.jsxs(DFL.PanelSection, { title: "Developer", children: [
             SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => setOpen(!open), children: open ? 'Hide developer tools' : 'Show developer tools' }) }),
+            open && SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: 12, opacity: 0.8 }, children: `Apps: ${mainMenuState}` }) }),
+            open && SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx(DFL.ButtonItem, { layout: "below", onClick: () => { DFL.Navigation.Navigate(APPS_ROUTE); DFL.Navigation.CloseSideMenus?.(); }, children: "Open Apps" }) }),
             open && SP_JSX.jsx(DFL.PanelSectionRow, { children: SP_JSX.jsx("div", { style: { fontSize: 12, opacity: 0.8 }, children: `Steam Settings style: ${steamSettingsModules().length} class map(s) found, ${steamSettingsCss().length} characters of style` }) }),
             open && SP_JSX.jsx(OpenTraceList, {}),
         ] });
@@ -20537,6 +20545,220 @@ function remountHomeAfterReload(reloaded, deps = defaultDeps) {
 
 const SCREENSAVER_COMPONENT = 'ShatteredHomeScreensaver';
 const SETTINGS_STYLE_COMPONENT = 'ShatteredHomeSettingsStyle';
+// ---- Shattered Home: Apps (a page in Steam's main menu showing one Steam collection as a square grid) ----
+const APPS_ROUTE = '/shattered-home/apps';
+const APPS_COLUMNS = 6;
+/** NavEntryPositionPreferences.MAINTAIN_X in @decky/ui: moving between rows keeps the column. */
+const NAV_MAINTAIN_X = 2;
+function AppsIcon() {
+    return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "currentColor", "aria-hidden": "true", children: [
+            SP_JSX.jsx("rect", { x: "3", y: "3", width: "7.5", height: "7.5", rx: "2" }), SP_JSX.jsx("rect", { x: "13.5", y: "3", width: "7.5", height: "7.5", rx: "2" }),
+            SP_JSX.jsx("rect", { x: "3", y: "13.5", width: "7.5", height: "7.5", rx: "2" }), SP_JSX.jsx("rect", { x: "13.5", y: "13.5", width: "7.5", height: "7.5", rx: "2" }),
+        ] });
+}
+/** A collection's apps for the grid: everything in it (games, tools, shortcuts) but what the user hid, by name. */
+function collectionApps(id) {
+    try {
+        const store = globalThis.collectionStore;
+        const found = store?.GetCollection?.(id) ?? (Array.isArray(store?.userCollections) ? store.userCollections.find((c) => c?.id === id) : null);
+        const apps = Array.isArray(found?.allApps) ? found.allApps : [];
+        const hidden = (appId) => {
+            try {
+                return store?.BIsHidden?.(appId) === true;
+            }
+            catch {
+                return false;
+            }
+        };
+        return apps.filter((a) => a && Number.isInteger(a.appid) && !hidden(a.appid))
+            .sort((a, b) => sortName(a).localeCompare(sortName(b)))
+            .map((a) => ({ appId: a.appid, name: String(a.display_name ?? ''), gameId: typeof a.gameid === 'string' ? a.gameid : (typeof a.m_gameid === 'string' ? a.m_gameid : null), installed: a.installed !== false }));
+    }
+    catch {
+        return [];
+    }
+}
+function launchApp(app) {
+    if (!app.installed)
+        return openPage(app.appId);
+    try {
+        const api = globalThis.SteamClient?.Apps;
+        if (typeof api?.RunGame !== 'function')
+            return openPage(app.appId);
+        playNavSound('LaunchGame');
+        api.RunGame(runGameId(app.appId, app.gameId), '', -1, LAUNCH_SOURCE);
+    }
+    catch (error) {
+        console.warn(`${LOG_PREFIX} Apps: could not start ${app.name}`, error);
+        openPage(app.appId);
+    }
+}
+function chooseAppsCollection(anchor, chosen) {
+    const list = steamHomeCollections();
+    DFL.showContextMenu(SP_JSX.jsx(DFL.Menu, { label: "Collection for Apps", cancelText: tr('cancel'), children: list.length === 0
+            ? SP_JSX.jsx(DFL.MenuItem, { disabled: true, children: "No collections yet. Make one in your Steam Library." })
+            : list.map((c) => SP_JSX.jsx(DFL.MenuItem, { selected: c.id === chosen, onSelected: () => settings.setAppsCollection(c.id), children: `${c.id === chosen ? '\u2713 ' : ''}${c.name} (${c.count})` }, c.id)) }), anchor ?? undefined);
+}
+function AppTile({ app, first }) {
+    const urls = SP_REACT.useMemo(() => {
+        try {
+            return capsuleUrls(app.appId, browserStores);
+        }
+        catch {
+            return [];
+        }
+    }, [app.appId]);
+    const [at, setAt] = SP_REACT.useState(0);
+    const src = urls[at];
+    return SP_JSX.jsx(DFL.Focusable, { className: "sh-app", focusClassName: "sh-app-focus", noFocusRing: true, preferredFocus: first, onActivate: () => launchApp(app), onOKActionDescription: app.installed ? 'Open' : 'Install', onSecondaryButton: () => openPage(app.appId), onSecondaryActionDescription: 'Details', onClick: () => launchApp(app), children: SP_JSX.jsxs("div", { className: "sh-app-box", children: [
+                src ? SP_JSX.jsx("img", { className: "sh-app-art", src: src, alt: "", draggable: false, onError: () => setAt(at + 1) }) : SP_JSX.jsx("div", { className: "sh-app-name", children: app.name }),
+                !app.installed && SP_JSX.jsx("div", { className: "sh-app-badge", children: "Not installed" }),
+                SP_JSX.jsx("div", { className: "sh-app-label", children: app.name }),
+            ] }) });
+}
+const APPS_CSS = `
+.sh-apps { position: absolute; inset: 0; overflow-y: auto; padding: 72px 56px 48px; box-sizing: border-box; color: #fff;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(120, 150, 220, 0.16), transparent 60%), linear-gradient(180deg, #0f141d 0%, #07090d 100%); }
+.sh-apps-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.sh-apps-title { font-size: 30px; font-weight: 700; letter-spacing: .01em; }
+.sh-apps-pick { display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; font-size: 15px; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.12); color: #fff; transition: background-color 160ms ease, color 160ms ease; }
+.sh-apps-pick.sh-pick-focus { background: rgba(255,255,255,.94); color: #0b0f17; }
+.sh-apps-grid { display: flex; flex-direction: column; gap: 18px; }
+.sh-apps-row { display: grid; grid-template-columns: repeat(${APPS_COLUMNS}, minmax(0, 1fr)); gap: 18px; }
+.sh-app { position: relative; aspect-ratio: 1 / 1; border-radius: 16px; transition: transform 160ms ease; }
+.sh-app-box { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 10px 26px -14px rgba(0,0,0,.9); transition: box-shadow 160ms ease; }
+.sh-app-art { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sh-app-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-size: 16px; font-weight: 600; }
+.sh-app-badge { position: absolute; top: 8px; left: 8px; font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.6); }
+.sh-app-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 10px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, transparent, rgba(0,0,0,.78)); opacity: 0; transition: opacity 160ms ease; }
+.sh-app.sh-app-focus { transform: scale(1.06); z-index: 1; }
+.sh-app.sh-app-focus .sh-app-box { box-shadow: 0 0 0 3px #fff, 0 16px 36px -12px rgba(0,0,0,.95); }
+.sh-app.sh-app-focus .sh-app-label { opacity: 1; }
+.sh-apps-empty { margin-top: 12vh; text-align: center; font-size: 18px; opacity: .8; }
+`;
+/** The Apps page: the chosen Steam collection as a grid of square tiles. A opens an app, X its details page. */
+function AppsPage() {
+    const { appsCollection } = useSettings();
+    const collections = steamHomeCollections();
+    const chosen = collections.find((c) => c.id === appsCollection) ?? null;
+    const apps = SP_REACT.useMemo(() => (chosen ? collectionApps(chosen.id) : []), [chosen?.id, chosen?.count]);
+    const rows = [];
+    for (let i = 0; i < apps.length; i += APPS_COLUMNS)
+        rows.push(apps.slice(i, i + APPS_COLUMNS));
+    return SP_JSX.jsxs("div", { className: "sh-apps", children: [SP_JSX.jsx("style", { children: APPS_CSS }),
+            SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
+                    SP_JSX.jsxs("div", { className: "sh-apps-head", children: [
+                            SP_JSX.jsx("div", { className: "sh-apps-title", children: "Apps" }),
+                            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onActivate: (e) => chooseAppsCollection(e?.currentTarget ?? e?.target, appsCollection), onClick: (e) => chooseAppsCollection(e.currentTarget, appsCollection), onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? `Collection: ${chosen.name}` : 'Choose a collection'] }) }),
+                        ] }),
+                    rows.length === 0
+                        ? SP_JSX.jsx("div", { className: "sh-apps-empty", children: chosen ? 'This collection is empty.' : 'Pick one of your Steam collections and its apps show here as a grid. Make a collection in your Library (for example \u201cApps\u201d) and add your apps to it.' })
+                        : SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-grid", "flow-children": "column", children: rows.map((row, r) => SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-row", "flow-children": "row", navEntryPreferPosition: NAV_MAINTAIN_X, children: row.map((app, i) => SP_JSX.jsx(AppTile, { app: app, first: r === 0 && i === 0 }, app.appId)) }, r)) }),
+                ] }),
+        ] });
+}
+/**
+ * The Apps entry in Steam's main menu (between Library and Store). Steam builds that menu from a fixed list inside its
+ * menu component (ui.js: the role="menu" Focusable whose children are the items, keyed home, library, store…), with no
+ * hook to add one. So the menu component's fiber is given a wrapper that renders it as Steam would and then puts Apps,
+ * a copy of Steam's own Library item with another route, label and icon, after Library. Undone when the plugin unloads.
+ */
+const mainMenuPatches = [];
+let mainMenuState = 'not looked yet';
+function menuItemsOf(children) {
+    if (!Array.isArray(children))
+        return null;
+    const items = Array.isArray(children[0]) ? children[0] : children;
+    return items.some((e) => e && (e.key === 'library' || e.key === 'settings')) ? items : null;
+}
+function withAppsItem(out) {
+    const children = out?.props?.children;
+    const items = menuItemsOf(children);
+    if (!items || items.some((e) => e?.key === 'shattered-apps'))
+        return out;
+    const at = items.findIndex((e) => e?.key === 'library');
+    const model = items[at >= 0 ? at : 0];
+    if (!model?.props)
+        return out;
+    const apps = SP_REACT.cloneElement(model, { key: 'shattered-apps', route: APPS_ROUTE, routeState: undefined, active: 'if-within-route', label: 'Apps', icon: SP_JSX.jsx(AppsIcon, {}) });
+    const next = [...items];
+    next.splice(at >= 0 ? at + 1 : 1, 0, apps);
+    const newChildren = Array.isArray(children[0]) ? [next, ...children.slice(1)] : next;
+    return SP_REACT.cloneElement(out, { children: newChildren });
+}
+function patchMainMenu() {
+    let doc = null;
+    try {
+        doc = DFL.Router?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow?.document ?? null;
+    }
+    catch {
+        doc = null;
+    }
+    if (!doc) {
+        mainMenuState = 'Steam window not found';
+        return;
+    }
+    let seen = 0;
+    for (const el of doc.querySelectorAll('[role="menu"]')) {
+        const key = Object.keys(el).find((k) => k.startsWith('__reactFiber'));
+        let fiber = key ? el[key] : null;
+        let list = null;
+        for (let i = 0; fiber && i < 6; i++, fiber = fiber.return) {
+            if (menuItemsOf(fiber.memoizedProps?.children)) {
+                list = fiber;
+                break;
+            }
+        }
+        if (!list)
+            continue;
+        let owner = list.return;
+        for (let i = 0; owner && i < 4 && !(typeof owner.type === 'function' && owner.memoizedProps && 'loggedIn' in owner.memoizedProps); i++)
+            owner = owner.return;
+        if (!owner || typeof owner.type !== 'function') {
+            mainMenuState = 'menu found, its component not';
+            continue;
+        }
+        seen++;
+        if (owner.type.__shApps)
+            continue;
+        const original = owner.type;
+        const wrapped = function ShatteredHomeMainMenu(props) {
+            const out = original(props);
+            try {
+                return withAppsItem(out);
+            }
+            catch {
+                return out;
+            }
+        };
+        wrapped.__shApps = true;
+        owner.type = wrapped;
+        if (owner.alternate)
+            owner.alternate.type = wrapped;
+        mainMenuPatches.push({ owner, original });
+    }
+    if (seen > 0)
+        mainMenuState = `Apps added to the main menu (${seen})`;
+    else if (mainMenuState === 'not looked yet')
+        mainMenuState = 'main menu not found yet';
+}
+function startMainMenuPatch() {
+    patchMainMenu();
+    const timer = setInterval(patchMainMenu, 3000); // the menu can be rebuilt (sign-in, mode change): put Apps back
+    return () => {
+        clearInterval(timer);
+        for (const { owner, original } of mainMenuPatches.splice(0)) {
+            try {
+                owner.type = original;
+                if (owner.alternate)
+                    owner.alternate.type = original;
+            }
+            catch {
+                // gone
+            }
+        }
+    };
+}
 /**
  * Steam's settings-page class maps: every module with the paged-settings keys (the desktop one in dialogs.js, and the
  * gamepad UI's own when it has one). Looked up by key, so a Steam update that renames them only turns the style off.
@@ -20672,6 +20894,8 @@ var index = definePlugin(() => {
     const cancelRemount = remountHomeAfterReload(noteLoad()); // an update: Home on screen is redrawn by this copy
     routerHook.addGlobalComponent(SCREENSAVER_COMPONENT, ScreensaverHost); // draws only while Steam's screensaver is on
     routerHook.addGlobalComponent(SETTINGS_STYLE_COMPONENT, SteamSettingsStyle);
+    routerHook.addRoute(APPS_ROUTE, AppsPage);
+    const stopMainMenu = startMainMenuPatch();
     const stopAutoPreload = startAutoPreload();
     const stopUpdateChecks = startUpdateChecks(); // quiet: once now (a day-old answer is reused), then daily
     console.log(`${LOG_PREFIX} loaded`);
@@ -20691,6 +20915,7 @@ var index = definePlugin(() => {
                 ['Home reopen cancel', cancelRemount],
                 ['screensaver remove', () => routerHook.removeGlobalComponent(SCREENSAVER_COMPONENT)],
                 ['Settings style remove', () => routerHook.removeGlobalComponent(SETTINGS_STYLE_COMPONENT)],
+                ['Apps remove', () => { stopMainMenu(); routerHook.removeRoute(APPS_ROUTE); }],
                 ['auto preload stop', stopAutoPreload],
                 ['update checks stop', stopUpdateChecks],
                 ['downloads stop', stopDownloads],
