@@ -11694,7 +11694,7 @@ function clearSteamBarCover(doc) {
     }
 }
 /** The rule the marker triggers; shipped with the status bar so it holds on every page it is drawn on. */
-const COVER_CSS = `[${COVERED}] { opacity: 0 !important; transition: none !important; }`;
+const COVER_CSS = `[${COVERED}] { opacity: 0 !important; transition: none !important; pointer-events: none !important; }`;
 
 /** Opens a game's page directly, without the transition (Play pill fallbacks, Steam call fallbacks). */
 function openPage(appId) {
@@ -19795,7 +19795,9 @@ function HomeTopBar({ hidden, barRef, onDown }) {
     const volRef = SP_REACT.useRef(null);
     const popin = useVolumePopinClass(doc);
     return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), doc &&
-                SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gh-topbar-host", style: { position: 'fixed', top: 0, left: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top left', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z + 4500, pointerEvents: 'none', opacity: away ? 0 : 1, transition: 'opacity 200ms' }, children: [
+                // Drawn inside Home's own canvas (already at Home's scale), not in a body portal: with the controller's focus on
+                // a button outside Steam's page, the STEAM button did not open Steam's menu.
+                SP_JSX.jsxs("div", { className: "gh-topbar-host", style: { position: 'absolute', top: 0, left: 0, width: '100%', height: 0, zIndex: 60, pointerEvents: 'none', opacity: away ? 0 : 1, visibility: away ? 'hidden' : 'visible', transition: away ? 'opacity 200ms, visibility 0s 200ms' : 'opacity 200ms' }, children: [
                         SP_JSX.jsx("style", { children: TOPBAR_CSS + (popin && !away ? `\n.${popin} { visibility: hidden !important; }` : '') }),
                         SP_JSX.jsx(DFL.Focusable, { className: "gh-topbar", "flow-children": "row", ref: barRef, onButtonDown: (evt) => {
                                 // Left/Right between the buttons here (Home's own d-pad handling would take them otherwise).
@@ -19841,7 +19843,7 @@ function HomeTopBar({ hidden, barRef, onDown }) {
                                 if (chips.length)
                                     focusElement(chips[chips.length - 1], 'the top bar');
                             } }),
-                    ] }), doc.body)] });
+                    ] })] });
 }
 function SpotlightHome() {
     // The selected recents item: 0..games.length, where games.length is the Library card (the hero then stays on the
