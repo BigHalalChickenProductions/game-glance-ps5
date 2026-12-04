@@ -25,6 +25,10 @@ TV_USER_AGENT = (
     "85.0.4183.93/6.5 TV Safari/537.36"
 )
 NAV_SCRIPT_PATH = os.path.join(os.path.dirname(__file__), "webapp_nav.js")
+PROFILE_NAME = "shattered-home-webapps"
+# Chrome's "Can't update Chrome / Reinstall Chrome" bubble: the Flatpak is updated by Discover, not by Chrome, so the
+# warning is wrong here. This flag moves the date Chrome counts as outdated far ahead, which keeps the bubble away.
+NO_OUTDATED_FLAG = "--simulate-outdated-no-au=Tue, 31 Dec 2099 23:59:59 GMT"
 
 
 def _run(args: list[str], timeout: float = 20) -> tuple[int, str]:
@@ -51,7 +55,7 @@ def prepare_chrome() -> bool:
 
 
 def profile_dir(home: str) -> str:
-    return os.path.join(home, ".var", "app", CHROME_ID, "data", "shattered-home-webapps")
+    return os.path.join(home, ".var", "app", CHROME_ID, "data", PROFILE_NAME)
 
 
 def is_web_url(url: str) -> bool:
@@ -79,11 +83,75 @@ def launch(url: str, tv: bool, home: str) -> dict[str, str]:
         "--kiosk", "--start-fullscreen", "--no-first-run", "--noerrdialogs",
         "--disable-session-crashed-bubble", "--disable-infobars", "--hide-crash-restore-bubble",
         "--autoplay-policy=no-user-gesture-required",
+        NO_OUTDATED_FLAG,
     ]
     if tv:
         args.append(f"--user-agent={TV_USER_AGENT}")
     args.append(url)
     return {"exe": "/usr/bin/flatpak", "start_dir": home, "options": " ".join(shlex.quote(a) for a in args)}
+
+
+def read_shortcuts_vdf(data: bytes) -> list[dict[str, Any]]:
+    """The shortcuts in Steam's binary shortcuts.vdf: each entry's string and int fields (keys lower-cased)."""
+    pos = 0
+
+    def cstr() -> str:
+        nonlocal pos
+        end = data.index(b"\x00", pos)
+        text = data[pos:end].decode("utf-8", errors="replace")
+        pos = end + 1
+        return text
+
+    def read_map() -> dict[str, Any]:
+        nonlocal pos
+        out: dict[str, Any] = {}
+        while pos < len(data):
+            kind = data[pos]
+            pos += 1
+            if kind == 0x08:
+                return out
+            key = cstr().lower()
+            if kind == 0x00:
+                out[key] = read_map()
+            elif kind == 0x01:
+                out[key] = cstr()
+            elif kind == 0x02:
+                out[key] = struct.unpack("<i", data[pos:pos + 4])[0]
+                pos += 4
+            else:
+                raise ValueError(f"unknown field type {kind}")
+        return out
+
+    root = read_map()
+    shortcuts = root.get("shortcuts", {})
+    return [v for v in shortcuts.values() if isinstance(v, dict)] if isinstance(shortcuts, dict) else []
+
+
+def web_apps_to_update(home: str) -> list[dict[str, Any]]:
+    """Web apps made before a launch flag was added: their app ids and the launch line they should have now."""
+    out: list[dict[str, Any]] = []
+    base = os.path.join(home, ".local", "share", "Steam", "userdata")
+    try:
+        users = os.listdir(base)
+    except OSError:
+        return out
+    for user in users:
+        path = os.path.join(base, user, "config", "shortcuts.vdf")
+        try:
+            with open(path, "rb") as f:
+                entries = read_shortcuts_vdf(f.read())
+        except (OSError, ValueError, IndexError, struct.error):
+            continue
+        for e in entries:
+            options = str(e.get("launchoptions", ""))
+            appid = e.get("appid")
+            if PROFILE_NAME not in options or "--simulate-outdated-no-au" in options or not isinstance(appid, int):
+                continue
+            args = shlex.split(options)
+            # the flag goes before the address (the last argument)
+            args.insert(len(args) - 1 if args and is_web_url(args[-1]) else len(args), NO_OUTDATED_FLAG)
+            out.append({"appid": appid & 0xFFFFFFFF, "options": " ".join(shlex.quote(a) for a in args)})
+    return out
 
 
 def site_icon(url: str) -> Optional[str]:

@@ -100,6 +100,10 @@ class Plugin:
         await asyncio.to_thread(webapps.prepare_chrome)
         return {"url": url, **webapps.launch(url, bool(tv), decky.DECKY_USER_HOME)}
 
+    async def webapps_to_update(self):
+        # Web apps whose launch line is missing a newer Chrome flag; the frontend gives them the new line.
+        return await asyncio.to_thread(webapps.web_apps_to_update, decky.DECKY_USER_HOME)
+
     async def webapp_icon(self, url: str):
         return await asyncio.to_thread(webapps.site_icon, webapps.normalize_url(url))
 

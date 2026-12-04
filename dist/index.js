@@ -20813,6 +20813,22 @@ function AddWebAppModal({ closeModal, collectionId }) {
                 SP_JSX.jsx(DFL.DialogButton, { disabled: off, onClick: custom, children: "Add this website" }),
             ] }) });
 }
+/** Web apps made by an older version get the newer launch line (a Chrome flag added since), once at start. */
+function updateOldWebApps() {
+    const timer = setTimeout(async () => {
+        try {
+            const list = await callable('webapps_to_update')();
+            const api = globalThis.SteamClient?.Apps;
+            for (const item of Array.isArray(list) ? list : [])
+                if (Number.isInteger(item?.appid) && typeof item.options === 'string')
+                    api?.SetShortcutLaunchOptions?.(item.appid, item.options);
+        }
+        catch (error) {
+            console.warn(`${LOG_PREFIX} web apps: could not update their launch line`, error);
+        }
+    }, 6000);
+    return () => clearTimeout(timer);
+}
 function openAddWebApp(collectionId) {
     DFL.showModal(SP_JSX.jsx(AddWebAppModal, { collectionId }));
 }
@@ -21116,6 +21132,7 @@ var index = definePlugin(() => {
     routerHook.addRoute(APPS_ROUTE, AppsPage);
     routerHook.addGlobalComponent('ShatteredHomeMenuProbe', MainMenuProbe);
     const stopMainMenu = startMainMenuPatch();
+    const stopWebAppUpdate = updateOldWebApps();
     const stopAutoPreload = startAutoPreload();
     const stopUpdateChecks = startUpdateChecks(); // quiet: once now (a day-old answer is reused), then daily
     console.log(`${LOG_PREFIX} loaded`);
@@ -21135,6 +21152,7 @@ var index = definePlugin(() => {
                 ['Home reopen cancel', cancelRemount],
                 ['screensaver remove', () => routerHook.removeGlobalComponent(SCREENSAVER_COMPONENT)],
                 ['Settings style remove', () => routerHook.removeGlobalComponent(SETTINGS_STYLE_COMPONENT)],
+                ['web app update stop', () => stopWebAppUpdate()],
                 ['Apps remove', () => { stopMainMenu(); routerHook.removeRoute(APPS_ROUTE); routerHook.removeGlobalComponent('ShatteredHomeMenuProbe'); }],
                 ['auto preload stop', stopAutoPreload],
                 ['update checks stop', stopUpdateChecks],
