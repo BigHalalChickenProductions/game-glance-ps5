@@ -20609,8 +20609,63 @@ async function refreshWebAppIds() {
         // keep what we had
     }
 }
-/** The Menu button on a tile: open, details, take it out of the collection, delete a web app (asks first). */
+/**
+ * Steam's own game menu (Play, favourites, collections, Manage, Properties…), the one its Library grid opens: the
+ * component that gives Steam's menu its window and navigator (ui.js: `({ navigator: yA(), instance: HN(), ...props })`
+ * around the menu class with GetCollectionManagementActions/BuildManageSubmenu). Found once by that shape; null when
+ * this Steam has none, and the tile falls back to Shattered Home's own short menu.
+ */
+let steamAppMenu;
+function findSteamAppMenu() {
+    if (steamAppMenu !== undefined)
+        return steamAppMenu;
+    steamAppMenu = null;
+    try {
+        const wrapper = DFL.findModuleExport?.((e) => typeof e === 'function' && !e.prototype?.render && /navigator:\w+,instance:\w+,\.\.\.\w+\}/.test(Function.prototype.toString.call(e)));
+        if (wrapper)
+            steamAppMenu = { component: wrapper, direct: false };
+        else {
+            const menu = DFL.findModuleExport?.((e) => typeof e === 'function' && typeof e.prototype?.GetCollectionManagementActions === 'function' && typeof e.prototype?.BuildManageSubmenu === 'function');
+            if (menu)
+                steamAppMenu = { component: menu, direct: true };
+        }
+    }
+    catch (error) {
+        console.warn(`${LOG_PREFIX} Apps: Steam's game menu not found`, error);
+    }
+    return steamAppMenu;
+}
+function showSteamAppMenu(app, collectionId, anchor) {
+    const found = findSteamAppMenu();
+    const overview = globalThis.appStore?.GetAppOverviewByAppID?.(app.appId);
+    if (!found || !overview)
+        return false;
+    const win = anchor?.ownerDocument?.defaultView ?? DFL.Router?.WindowStore?.GamepadUIMainWindowInstance?.BrowserWindow;
+    const props = { overview, client: 'mostavailable', launchSource: 600, bInGamepadUI: true, strCollectionId: collectionId ?? undefined, ownerWindow: win };
+    if (found.direct) {
+        const instance = DFL.Router?.WindowStore?.GamepadUIMainWindowInstance;
+        props.instance = instance;
+        props.navigator = instance?.Navigator;
+    }
+    const menu = DFL.showContextMenu(SP_JSX.jsx(found.component, { ...props }), anchor ?? undefined);
+    // collections or the game itself may change from the menu: look again when it closes
+    try {
+        menu?.SetOnHideCallback?.(() => setTimeout(appsChanged, 300));
+    }
+    catch {
+        // older menus
+    }
+    return true;
+}
+/** The Menu button on a tile: Steam's own game menu; Shattered Home's short one when that is not there. */
 function appTileMenu(app, collectionId, anchor) {
+    try {
+        if (showSteamAppMenu(app, collectionId, anchor))
+            return;
+    }
+    catch (error) {
+        console.warn(`${LOG_PREFIX} Apps: Steam's game menu failed`, error);
+    }
     const items = [
         SP_JSX.jsx(DFL.MenuItem, { onSelected: () => launchApp(app), children: app.installed ? 'Open' : 'Install' }, "open"),
         SP_JSX.jsx(DFL.MenuItem, { onSelected: () => openPage(app.appId), children: "Details" }, "details"),
@@ -20892,9 +20947,22 @@ function AppsPage() {
     const { appsCollection } = useSettings();
     useAppsRefresh();
     SP_REACT.useEffect(() => { refreshWebAppIds(); }, []);
+    // Steam's menu (or the Library) can add, remove or uninstall apps: look again now and then while the page is open.
+    SP_REACT.useEffect(() => {
+        let last = '';
+        const timer = setInterval(() => {
+            const id = appsCollection;
+            const list = id ? collectionApps(id) : [];
+            const key = list.map((a) => `${a.appId}:${a.installed ? 1 : 0}`).join(',');
+            if (last && key !== last)
+                appsChanged();
+            last = key;
+        }, 2000);
+        return () => clearInterval(timer);
+    }, [appsCollection]);
     const collections = steamHomeCollections();
     const chosen = collections.find((c) => c.id === appsCollection) ?? null;
-    const apps = SP_REACT.useMemo(() => (chosen ? collectionApps(chosen.id) : []), [chosen?.id, chosen?.count]);
+    const apps = chosen ? collectionApps(chosen.id) : [];
     const rows = [];
     for (let i = 0; i < apps.length; i += APPS_COLUMNS)
         rows.push(apps.slice(i, i + APPS_COLUMNS));
@@ -21189,6 +21257,16 @@ var index = definePlugin(() => {
     routerHook.addGlobalComponent('ShatteredHomeMenuProbe', MainMenuProbe);
     const stopMainMenu = startMainMenuPatch();
     const stopWebAppUpdate = updateOldWebApps();
+    // A on a text box in a web app: the backend asks for Steam's on-screen keyboard (it shows over the app, as STEAM + X).
+    const openKeyboard = () => {
+        try {
+            globalThis.SteamClient?.URL?.ExecuteSteamURL?.('steam://open/keyboard');
+        }
+        catch (error) {
+            console.warn(`${LOG_PREFIX} web apps: could not open the keyboard`, error);
+        }
+    };
+    api$1.addEventListener?.('webapp_keyboard', openKeyboard);
     const stopAutoPreload = startAutoPreload();
     const stopUpdateChecks = startUpdateChecks(); // quiet: once now (a day-old answer is reused), then daily
     console.log(`${LOG_PREFIX} loaded`);
@@ -21209,6 +21287,7 @@ var index = definePlugin(() => {
                 ['screensaver remove', () => routerHook.removeGlobalComponent(SCREENSAVER_COMPONENT)],
                 ['Settings style remove', () => routerHook.removeGlobalComponent(SETTINGS_STYLE_COMPONENT)],
                 ['web app update stop', () => stopWebAppUpdate()],
+                ['web app keyboard off', () => api$1.removeEventListener?.('webapp_keyboard', openKeyboard)],
                 ['Apps remove', () => { stopMainMenu(); routerHook.removeRoute(APPS_ROUTE); routerHook.removeGlobalComponent('ShatteredHomeMenuProbe'); }],
                 ['auto preload stop', stopAutoPreload],
                 ['update checks stop', stopUpdateChecks],

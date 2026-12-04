@@ -117,7 +117,9 @@ class Plugin:
     async def _main(self):
         decky.logger.info("[shattered-home] backend started")
         # Web apps: keeps the controller script in every page of the web-app Chrome while one is open.
-        self._injector = webapps.Injector(lambda m: decky.logger.info(f"[shattered-home] {m}"))
+        # A on a text box in a web app: the frontend opens Steam's on-screen keyboard (event webapp_keyboard).
+        self._injector = webapps.Injector(lambda m: decky.logger.info(f"[shattered-home] {m}"),
+                                          on_keyboard=lambda: decky.emit("webapp_keyboard"))
         self._injector_task = asyncio.get_event_loop().create_task(self._injector.run())
         # Our own log records each start-up and where it is, so a report can show the location without an error.
         try:

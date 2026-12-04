@@ -295,8 +295,10 @@ async def http_json(path: str, port: int = DEBUG_PORT) -> Any:
 class Injector:
     """Attaches to each page of the web-app Chrome and keeps the controller script in it."""
 
-    def __init__(self, log: Callable[[str], None], port: int = DEBUG_PORT, script_path: str = NAV_SCRIPT_PATH) -> None:
+    def __init__(self, log: Callable[[str], None], port: int = DEBUG_PORT, script_path: str = NAV_SCRIPT_PATH,
+                 on_keyboard: Optional[Callable[[], Any]] = None) -> None:
         self.log, self.port, self.script_path = log, port, script_path
+        self.on_keyboard = on_keyboard  # A on a text box: open Steam's on-screen keyboard
         self.attached: dict[str, asyncio.Task] = {}
         self.running = False
 
@@ -352,6 +354,15 @@ class Injector:
                 except ValueError:
                     continue
                 if msg.get("method") == "Runtime.bindingCalled" and msg.get("params", {}).get("name") == "__shKey":
+                    if msg["params"].get("payload") == "KEYBOARD":
+                        if self.on_keyboard:
+                            try:
+                                result = self.on_keyboard()
+                                if asyncio.iscoroutine(result):
+                                    await result
+                            except Exception as error:
+                                self.log(f"web app: keyboard ({error})")
+                        continue
                     key = KEYS.get(msg["params"].get("payload", ""))
                     if key:
                         name, code = key

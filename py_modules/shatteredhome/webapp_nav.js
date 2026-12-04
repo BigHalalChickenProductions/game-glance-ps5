@@ -16,33 +16,13 @@
 
   const css = `
 .${FOCUS} { outline: 3px solid #fff !important; outline-offset: 3px !important; border-radius: 8px;
-  box-shadow: 0 0 0 7px rgba(0, 0, 0, 0.45) !important; transition: outline-offset 120ms ease; }
-#__sh-toast { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); z-index: 2147483647;
-  padding: 10px 18px; border-radius: 999px; font: 600 15px/1.2 system-ui, sans-serif; color: #fff;
-  background: rgba(12, 16, 24, 0.86); border: 1px solid rgba(255, 255, 255, 0.14); pointer-events: none; white-space: nowrap;
-  opacity: 0; transition: opacity 200ms ease; }
-#__sh-toast.on { opacity: 1; }`;
+  box-shadow: 0 0 0 7px rgba(0, 0, 0, 0.45) !important; transition: outline-offset 120ms ease; }`;
   const addStyle = () => {
     if (document.getElementById('__sh-style')) return;
     const s = document.createElement('style');
     s.id = '__sh-style';
     s.textContent = css;
     (document.head || document.documentElement).appendChild(s);
-  };
-
-  let toastTimer = 0;
-  const toast = (text, ms = 3200) => {
-    addStyle();
-    let t = document.getElementById('__sh-toast');
-    if (!t) {
-      t = document.createElement('div');
-      t.id = '__sh-toast';
-      (document.body || document.documentElement).appendChild(t);
-    }
-    t.textContent = text;
-    t.classList.add('on');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('on'), ms);
   };
 
   // A trusted key press through the plugin (Chrome DevTools binding); a synthetic one if that is not there.
@@ -135,7 +115,7 @@
     if (!current || !current.isConnected) return move('down');
     if (isText(current)) {
       current.focus();
-      toast('Press STEAM + X to type');
+      if (typeof window.__shKey === 'function') window.__shKey('KEYBOARD'); // Steam's on-screen keyboard
       return;
     }
     if (current.tagName === 'VIDEO') return playPause();
@@ -151,7 +131,6 @@
     const dialog = [...document.querySelectorAll('[role=dialog], [aria-modal=true], dialog[open]')].some(visible);
     if (dialog) return press('Escape');
     if (history.length > 1) history.back();
-    else toast('Use the STEAM button menu to close this app');
   };
 
   const playPause = () => {
@@ -197,16 +176,13 @@
       case 'rb': seek(10); break;
       case 'lt': scroll(-0.8); break;
       case 'rt': scroll(0.8); break;
-      case 'start': toast('D-pad move · A select · B back · X play/pause · Y full screen · LB/RB seek · LT/RT scroll', 5200); break;
     }
   };
 
   const REPEATING = new Set(['up', 'down', 'left', 'right', 'lt', 'rt']);
-  let shown = false;
   const tick = (now) => {
     const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
     if (pads.length) {
-      if (!shown) { shown = true; toast('Controller ready · press START for the buttons'); }
       const d = directions(pads);
       const any = (i) => pads.some((p) => p.buttons[i]?.pressed);
       const state = {
