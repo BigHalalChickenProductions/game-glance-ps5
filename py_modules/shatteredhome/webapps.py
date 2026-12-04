@@ -20,9 +20,11 @@ from typing import Any, Callable, Optional
 
 CHROME_ID = "com.google.Chrome"
 DEBUG_PORT = 9333
+# YouTube's TV interface is only served to TVs and consoles. An old Samsung TV (Tizen 6.5) got the "This device no
+# longer fully supports YouTube" notice; the Xbox Series X is a fully supported device.
 TV_USER_AGENT = (
-    "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "85.0.4183.93/6.5 TV Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Xbox; Xbox Series X) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/114.0.0.0 Safari/537.36 Edg/114.0.0.0"
 )
 NAV_SCRIPT_PATH = os.path.join(os.path.dirname(__file__), "webapp_nav.js")
 PROFILE_NAME = "shattered-home-webapps"
@@ -128,7 +130,7 @@ def read_shortcuts_vdf(data: bytes) -> list[dict[str, Any]]:
 
 
 def web_apps_to_update(home: str) -> list[dict[str, Any]]:
-    """Web apps made before a launch flag was added: their app ids and the launch line they should have now."""
+    """Web apps made by an older version (launch flag missing, older TV identity): app ids and their launch line now."""
     out: list[dict[str, Any]] = []
     base = os.path.join(home, ".local", "share", "Steam", "userdata")
     try:
@@ -145,11 +147,20 @@ def web_apps_to_update(home: str) -> list[dict[str, Any]]:
         for e in entries:
             options = str(e.get("launchoptions", ""))
             appid = e.get("appid")
-            if PROFILE_NAME not in options or "--simulate-outdated-no-au" in options or not isinstance(appid, int):
+            if PROFILE_NAME not in options or not isinstance(appid, int):
                 continue
             args = shlex.split(options)
-            # the flag goes before the address (the last argument)
-            args.insert(len(args) - 1 if args and is_web_url(args[-1]) else len(args), NO_OUTDATED_FLAG)
+            changed = False
+            if not any(a.startswith("--simulate-outdated-no-au") for a in args):
+                # the flag goes before the address (the last argument)
+                args.insert(len(args) - 1 if args and is_web_url(args[-1]) else len(args), NO_OUTDATED_FLAG)
+                changed = True
+            for i, a in enumerate(args):
+                if a.startswith("--user-agent=") and a != f"--user-agent={TV_USER_AGENT}":
+                    args[i] = f"--user-agent={TV_USER_AGENT}"
+                    changed = True
+            if not changed:
+                continue
             out.append({"appid": appid & 0xFFFFFFFF, "options": " ".join(shlex.quote(a) for a in args)})
     return out
 
