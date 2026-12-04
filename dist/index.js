@@ -21313,11 +21313,11 @@ const APPS_CSS = `
 .sh-apps-pick.sh-pick-focus { background: rgba(255,255,255,.95); color: #0b0f17; transform: scale(1.04); }
 .sh-apps-section { margin-top: 22px; font-size: 15px; font-weight: 700; letter-spacing: .04em; opacity: .75; display: flex; align-items: baseline; gap: 10px; }
 .sh-apps-section span { font-weight: 600; opacity: .6; font-size: 13px; }
-.sh-apps-recent { display: flex; gap: 22px; margin-top: 14px; padding: 6px 4px 4px; }
+.sh-apps-recent { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 22px; margin-top: 14px; padding: 6px 4px 4px; }
 .sh-apps-grid { display: flex; flex-direction: column; gap: 22px; margin-top: 14px; padding: 6px 4px; }
 .sh-apps-row { display: grid; grid-template-columns: repeat(${APPS_COLUMNS}, minmax(0, 1fr)); gap: 22px; }
 .sh-app { position: relative; display: flex; flex-direction: column; gap: 10px; outline: none; }
-.sh-app-big { width: 168px; flex: 0 0 168px; }
+.sh-app-big { min-width: 0; }
 .sh-app-box { position: relative; aspect-ratio: 1 / 1; border-radius: 22px; overflow: hidden; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1);
   box-shadow: 0 14px 30px -16px rgba(0,0,0,.95); transition: transform 200ms cubic-bezier(.2,.8,.2,1), box-shadow 200ms ease; }
 .sh-app-art { width: 100%; height: 100%; object-fit: cover; display: block; }
