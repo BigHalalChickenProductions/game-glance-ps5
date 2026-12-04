@@ -20752,6 +20752,7 @@ const WEB_APP_PRESETS = [
     { group: 'Social', name: 'Reddit', url: 'https://www.reddit.com', color: '#ff4500' },
     { group: 'Social', name: 'X', url: 'https://x.com', color: '#14171a' },
     { group: 'Social', name: 'Instagram', url: 'https://www.instagram.com', color: '#d62976' },
+    { group: 'Social', name: 'TikTok', url: 'https://www.tiktok.com', color: '#fe2c55' },
     { group: 'AI', name: 'Claude', url: 'https://claude.ai', color: '#d97757' },
     { group: 'AI', name: 'ChatGPT', url: 'https://chatgpt.com', color: '#10a37f' },
     { group: 'AI', name: 'Gemini', url: 'https://gemini.google.com', color: '#4285f4' },
