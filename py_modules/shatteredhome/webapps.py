@@ -75,14 +75,16 @@ def normalize_url(url: str) -> str:
     return url
 
 
-def launch(url: str, tv: bool, home: str) -> dict[str, str]:
-    """The shortcut: Flatpak runs Chrome in kiosk mode (no tabs or bars) on the web-app profile with the DevTools port."""
+def launch(url: str, tv: bool, home: str, kiosk: bool = True) -> dict[str, str]:
+    """The shortcut: Flatpak runs Chrome on the web-app profile with the DevTools port; a web app in kiosk mode (no
+    tabs or bars), the Browser as Chrome itself (tabs and address bar), maximized."""
     args = [
         "run", CHROME_ID,
         f"--user-data-dir={profile_dir(home)}",
         f"--remote-debugging-port={DEBUG_PORT}",
         "--remote-allow-origins=http://127.0.0.1",
-        "--kiosk", "--start-fullscreen", "--no-first-run", "--noerrdialogs",
+        *(["--kiosk", "--start-fullscreen"] if kiosk else ["--start-maximized"]),
+        "--no-first-run", "--noerrdialogs",
         "--disable-session-crashed-bubble", "--disable-infobars", "--hide-crash-restore-bubble",
         "--autoplay-policy=no-user-gesture-required",
         NO_OUTDATED_FLAG,

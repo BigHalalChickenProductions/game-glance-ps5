@@ -20738,6 +20738,7 @@ const webappsStatus = callable('webapps_status');
 const webappShortcut = callable('webapp_shortcut');
 const webappIcon = callable('webapp_icon');
 const WEB_APP_PRESETS = [
+    { group: 'Browser', name: 'Chrome', url: 'https://www.google.com', kiosk: false, color: '#1a73e8' },
     { group: 'Video', name: 'YouTube', url: 'https://www.youtube.com/tv', tv: true, color: '#ff0033' },
     { group: 'Video', name: 'Netflix', url: 'https://www.netflix.com', color: '#e50914' },
     { group: 'Video', name: 'Disney+', url: 'https://www.disneyplus.com', color: '#0b3d91' },
@@ -20762,7 +20763,7 @@ const WEB_APP_PRESETS = [
     { group: 'AI', name: 'Perplexity', url: 'https://www.perplexity.ai', color: '#20808d' },
     { group: 'AI', name: 'Grok', url: 'https://grok.com', color: '#2b2b2b' },
 ];
-const WEB_APP_GROUPS = ['Video', 'Music', 'Social', 'AI'];
+const WEB_APP_GROUPS = ['Browser', 'Video', 'Music', 'Social', 'AI'];
 const appsListeners = new Set();
 const appsChanged = () => appsListeners.forEach((f) => f());
 function useAppsRefresh() {
@@ -20835,7 +20836,7 @@ const waitFor = async (read, ms = 6000) => {
 };
 /** Adds the web app to Steam (a shortcut with its art) and to the Apps collection (made, named "Apps", when there is none). */
 async function createWebApp(app, collectionId) {
-    const prepared = await webappShortcut(app.url, !!app.tv);
+    const prepared = await webappShortcut(app.url, !!app.tv, app.kiosk !== false);
     if (!prepared || prepared.error)
         throw new Error(prepared?.error ?? 'Could not prepare Chrome.');
     const api = globalThis.SteamClient?.Apps;
@@ -20913,7 +20914,7 @@ function AddWebAppModal({ closeModal, collectionId }) {
     const off = chrome !== true || busy !== '';
     return SP_JSX.jsx(DFL.ModalRoot, { closeModal: closeModal, children: SP_JSX.jsxs("div", { style: { display: 'flex', flexDirection: 'column', gap: 12 }, children: [
                 SP_JSX.jsx("div", { style: { fontSize: 22, fontWeight: 700 }, children: "Add a web app" }),
-                SP_JSX.jsx("div", { style: { fontSize: 13, opacity: 0.75 }, children: chrome === null ? 'Checking for Google Chrome\u2026' : chrome ? 'Opens full screen in Google Chrome. Use the D-pad to move, A to select and B to go back; press START in the app for the other buttons.' : "Google Chrome isn't installed. In Desktop Mode, open the Discover store, install Google Chrome, then come back here." }),
+                SP_JSX.jsx("div", { style: { fontSize: 13, opacity: 0.75 }, children: chrome === null ? 'Checking for Google Chrome\u2026' : chrome ? 'Opens full screen in Google Chrome. D-pad moves, A selects, B goes back, and the View button opens a bar to search or type an address.' : "Google Chrome isn't installed. In Desktop Mode, open the Discover store, install Google Chrome, then come back here." }),
                 busy && SP_JSX.jsx("div", { style: { fontSize: 14 }, children: busy }),
                 error && SP_JSX.jsx("div", { style: { fontSize: 14, color: '#ff8080' }, children: error }),
                 ...WEB_APP_GROUPS.map((group) => SP_JSX.jsxs("div", { children: [

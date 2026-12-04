@@ -90,7 +90,7 @@ class Plugin:
         installed = await asyncio.to_thread(webapps.chrome_installed)
         return {"chrome": installed}
 
-    async def webapp_shortcut(self, url: str, tv: bool):
+    async def webapp_shortcut(self, url: str, tv: bool, kiosk: bool = True):
         # The Steam shortcut for one web app: Chrome made able to see controllers, then the launch line.
         url = webapps.normalize_url(url)
         if not webapps.is_web_url(url):
@@ -98,7 +98,7 @@ class Plugin:
         if not await asyncio.to_thread(webapps.chrome_installed):
             return {"error": "Google Chrome isn't installed. Install it from the Discover store in Desktop Mode."}
         await asyncio.to_thread(webapps.prepare_chrome)
-        return {"url": url, **webapps.launch(url, bool(tv), decky.DECKY_USER_HOME)}
+        return {"url": url, **webapps.launch(url, bool(tv), decky.DECKY_USER_HOME, kiosk=bool(kiosk))}
 
     async def webapps_to_update(self):
         # Web apps whose launch line is missing a newer Chrome flag; the frontend gives them the new line.

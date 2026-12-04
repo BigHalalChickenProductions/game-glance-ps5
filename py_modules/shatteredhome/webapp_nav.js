@@ -14,9 +14,51 @@
     '[role=switch]', '[role=slider]', '[onclick]', '[tabindex]:not([tabindex="-1"])', '[contenteditable=true]',
   ].join(',');
 
+  // ---- the "go to" bar (View button): search or type an address, with Steam's on-screen keyboard ----
+  const goTo = () => {
+    addStyle();
+    let bar = document.getElementById('__sh-goto');
+    if (bar) { closeGoTo(); return; }
+    bar = document.createElement('div');
+    bar.id = '__sh-goto';
+    bar.innerHTML = '<input type="text" autocomplete="off" spellcheck="false" placeholder="Search Google or type a web address">';
+    (document.body || document.documentElement).appendChild(bar);
+    const input = bar.querySelector('input');
+    input.value = location.href;
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        const looksLikeUrl = /^[a-z]+:\/\//i.test(text) || (/^[^\s]+\.[a-z]{2,}(\/.*)?$/i.test(text) && !text.includes(' '));
+        location.href = looksLikeUrl ? (/^[a-z]+:\/\//i.test(text) ? text : 'https://' + text) : 'https://www.google.com/search?q=' + encodeURIComponent(text);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeGoTo();
+      }
+    });
+    input.focus();
+    input.select();
+    if (current) current.classList.remove(FOCUS);
+    current = input;
+    if (typeof window.__shKey === 'function') window.__shKey('KEYBOARD');
+  };
+  const closeGoTo = () => {
+    const bar = document.getElementById('__sh-goto');
+    if (!bar) return false;
+    bar.remove();
+    current = null;
+    return true;
+  };
+
   const css = `
 .${FOCUS} { outline: 3px solid #fff !important; outline-offset: 3px !important; border-radius: 8px;
-  box-shadow: 0 0 0 7px rgba(0, 0, 0, 0.45) !important; transition: outline-offset 120ms ease; }`;
+  box-shadow: 0 0 0 7px rgba(0, 0, 0, 0.45) !important; transition: outline-offset 120ms ease; }
+#__sh-goto { position: fixed; left: 50%; top: 24px; transform: translateX(-50%); width: min(760px, 86vw); z-index: 2147483647;
+  padding: 8px; border-radius: 999px; background: rgba(12, 16, 24, 0.92); border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.8); }
+#__sh-goto input { width: 100%; box-sizing: border-box; padding: 12px 20px; border-radius: 999px; border: 0; outline: 0;
+  background: rgba(255, 255, 255, 0.08); color: #fff; font: 500 18px/1.2 system-ui, sans-serif; }`;
   const addStyle = () => {
     if (document.getElementById('__sh-style')) return;
     const s = document.createElement('style');
@@ -126,6 +168,7 @@
   };
 
   const back = () => {
+    if (closeGoTo()) return;
     if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {});
     if (document.activeElement && isText(document.activeElement)) { document.activeElement.blur(); return; }
     const dialog = [...document.querySelectorAll('[role=dialog], [aria-modal=true], dialog[open]')].some(visible);
@@ -176,6 +219,7 @@
       case 'rb': seek(10); break;
       case 'lt': scroll(-0.8); break;
       case 'rt': scroll(0.8); break;
+      case 'select': goTo(); break;
     }
   };
 
