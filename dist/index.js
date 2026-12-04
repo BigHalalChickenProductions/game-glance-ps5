@@ -21328,6 +21328,8 @@ const APPS_CSS = `
 .sh-app.sh-app-focus .sh-app-box { transform: scale(1.08); box-shadow: 0 0 0 3px #fff, 0 0 34px 4px var(--sh-glow), 0 22px 44px -14px rgba(0,0,0,.95); }
 .sh-app.sh-app-focus .sh-app-shine { opacity: 1; }
 .sh-app.sh-app-focus .sh-app-label { opacity: 1; }
+/* No status bar over the Apps page (the page's own header is at the top); Steam's own bar stays hidden under it. */
+.gg-status-global { visibility: hidden !important; }
 .sh-apps-empty { margin: 14vh auto 0; max-width: 620px; text-align: center; font-size: 18px; line-height: 1.5; opacity: .85; }
 `;
 // ---- Web apps: a website as an app (Chrome in kiosk mode, controller navigation injected by the backend) ----
