@@ -165,6 +165,24 @@ def web_apps_to_update(home: str) -> list[dict[str, Any]]:
     return out
 
 
+def web_app_ids(home: str) -> list[int]:
+    """The app ids of the web apps (shortcuts that open the web-app Chrome profile)."""
+    ids: list[int] = []
+    base = os.path.join(home, ".local", "share", "Steam", "userdata")
+    try:
+        users = os.listdir(base)
+    except OSError:
+        return ids
+    for user in users:
+        try:
+            with open(os.path.join(base, user, "config", "shortcuts.vdf"), "rb") as f:
+                entries = read_shortcuts_vdf(f.read())
+        except (OSError, ValueError, IndexError, struct.error):
+            continue
+        ids += [e["appid"] & 0xFFFFFFFF for e in entries if isinstance(e.get("appid"), int) and PROFILE_NAME in str(e.get("launchoptions", ""))]
+    return ids
+
+
 def site_icon(url: str) -> Optional[str]:
     """The site's icon as base64 PNG (Google's favicon service, 256 px when the site has it), or None."""
     host = urllib.parse.urlparse(url).netloc

@@ -104,6 +104,9 @@ class Plugin:
         # Web apps whose launch line is missing a newer Chrome flag; the frontend gives them the new line.
         return await asyncio.to_thread(webapps.web_apps_to_update, decky.DECKY_USER_HOME)
 
+    async def webapp_ids(self):
+        return await asyncio.to_thread(webapps.web_app_ids, decky.DECKY_USER_HOME)
+
     async def webapp_icon(self, url: str):
         return await asyncio.to_thread(webapps.site_icon, webapps.normalize_url(url))
 
