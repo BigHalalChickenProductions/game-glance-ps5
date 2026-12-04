@@ -21300,7 +21300,7 @@ const APPS_CSS = `
 .sh-apps-bg { position: absolute; inset: -80px; background-size: cover; background-position: center; filter: blur(70px) saturate(1.5); opacity: 0; transform: scale(1.1); transition: opacity 600ms ease; }
 .sh-apps-bg.on { opacity: .55; }
 .sh-apps-veil { position: absolute; inset: 0; background: radial-gradient(120% 80% at 15% 0%, transparent 0%, rgba(6,8,12,.55) 55%, rgba(6,8,12,.92) 100%), linear-gradient(180deg, rgba(6,8,12,.2) 0%, rgba(6,8,12,.75) 60%, #06080c 100%); }
-.sh-apps-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; padding: 64px 56px 56px; box-sizing: border-box; }
+.sh-apps-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; padding: 56px 56px 56px; box-sizing: border-box; }
 .sh-apps-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .sh-apps-kicker { font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .6; }
 .sh-apps-title { font-size: 40px; font-weight: 800; letter-spacing: -.01em; line-height: 1.05; margin-top: 6px; max-width: 760px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 200ms ease; }
@@ -21311,7 +21311,7 @@ const APPS_CSS = `
 .sh-apps-pills { display: flex; gap: 10px; padding-top: 6px; }
 .sh-apps-pick { display: inline-flex; align-items: center; gap: 9px; padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 600; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(14px); color: #fff; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease; }
 .sh-apps-pick.sh-pick-focus { background: rgba(255,255,255,.95); color: #0b0f17; transform: scale(1.04); }
-.sh-apps-section { margin-top: 30px; font-size: 15px; font-weight: 700; letter-spacing: .04em; opacity: .75; display: flex; align-items: baseline; gap: 10px; }
+.sh-apps-section { margin-top: 22px; font-size: 15px; font-weight: 700; letter-spacing: .04em; opacity: .75; display: flex; align-items: baseline; gap: 10px; }
 .sh-apps-section span { font-weight: 600; opacity: .6; font-size: 13px; }
 .sh-apps-recent { display: flex; gap: 22px; margin-top: 14px; padding: 6px 4px 4px; }
 .sh-apps-grid { display: flex; flex-direction: column; gap: 22px; margin-top: 14px; padding: 6px 4px; }
@@ -21633,12 +21633,6 @@ function AppsPage() {
                                 SP_JSX.jsxs("div", { children: [
                                         SP_JSX.jsx("div", { className: "sh-apps-kicker", children: chosen ? `Apps \u00b7 ${apps.length}` : 'Apps' }),
                                         SP_JSX.jsx("div", { className: "sh-apps-title", children: shownApp ? shownApp.name : 'Your apps' }),
-                                        shownApp && SP_JSX.jsxs("div", { className: "sh-apps-meta", children: [
-                                                SP_JSX.jsx("span", { className: "sh-chip", children: isWeb ? 'Web app' : shownApp.installed ? 'Installed' : 'Not installed' }),
-                                                SP_JSX.jsxs("span", { className: "sh-chip sh-chip-dim", children: [SP_JSX.jsx("span", { className: "sh-key", children: "A" }), shownApp.installed ? 'Open' : 'Install'] }),
-                                                SP_JSX.jsxs("span", { className: "sh-chip sh-chip-dim", children: [SP_JSX.jsx("span", { className: "sh-key", children: "X" }), "Details"] }),
-                                                SP_JSX.jsxs("span", { className: "sh-chip sh-chip-dim", children: [SP_JSX.jsx("span", { className: "sh-key", children: "\u2630" }), "Options"] }),
-                                            ] }),
                                     ] }),
                                 pills,
                             ] }),
