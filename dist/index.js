@@ -21065,7 +21065,7 @@ function SteamWideBars() {
 }
 // ---- Shattered Home: Apps (a page in Steam's main menu showing one Steam collection as a square grid) ----
 const APPS_ROUTE = '/shattered-home/apps';
-const APPS_COLUMNS = 6;
+const APPS_COLUMNS = 7;
 /** NavEntryPositionPreferences.MAINTAIN_X in @decky/ui: moving between rows keeps the column. */
 const NAV_MAINTAIN_X = 2;
 function AppsIcon() {
@@ -21088,7 +21088,7 @@ function collectionApps(id) {
         };
         return apps.filter((a) => a && Number.isInteger(a.appid) && !hidden(a.appid))
             .sort((a, b) => sortName(a).localeCompare(sortName(b)))
-            .map((a) => ({ appId: a.appid, name: String(a.display_name ?? ''), gameId: typeof a.gameid === 'string' ? a.gameid : (typeof a.m_gameid === 'string' ? a.m_gameid : null), installed: a.installed !== false }));
+            .map((a) => ({ appId: a.appid, name: String(a.display_name ?? ''), gameId: typeof a.gameid === 'string' ? a.gameid : (typeof a.m_gameid === 'string' ? a.m_gameid : null), installed: a.installed !== false, lastPlayed: Number(a.rt_last_time_played) || 0 }));
     }
     catch {
         return [];
@@ -21210,42 +21210,112 @@ function appTileMenu(app, collectionId, anchor) {
                 } })), children: "Delete web app" }, "delete"));
     DFL.showContextMenu(SP_JSX.jsx(DFL.Menu, { label: app.name, cancelText: tr('cancel'), children: items }), anchor ?? undefined);
 }
-function AppTile({ app, first, collectionId }) {
+/** The first art url of an app that loads, and its main colour (for the glow and the backdrop); one per app. */
+const appArtMemo = new Map();
+function useAppArt(appId) {
     const urls = SP_REACT.useMemo(() => {
         try {
-            return capsuleUrls(app.appId, browserStores);
+            return capsuleUrls(appId, browserStores);
         }
         catch {
             return [];
         }
-    }, [app.appId]);
-    const [at, setAt] = SP_REACT.useState(0);
-    const src = urls[at];
-    return SP_JSX.jsx(DFL.Focusable, { className: "sh-app", focusClassName: "sh-app-focus", noFocusRing: true, preferredFocus: first, onActivate: () => launchApp(app), onOKActionDescription: app.installed ? 'Open' : 'Install', onSecondaryButton: () => openPage(app.appId), onSecondaryActionDescription: 'Details', onMenuButton: (e) => appTileMenu(app, collectionId, e?.currentTarget ?? e?.target), onMenuActionDescription: 'Options', onContextMenu: (e) => { e.preventDefault?.(); appTileMenu(app, collectionId, e.currentTarget); }, onClick: () => launchApp(app), children: SP_JSX.jsxs("div", { className: "sh-app-box", children: [
-                src ? SP_JSX.jsx("img", { className: "sh-app-art", src: src, alt: "", draggable: false, onError: () => setAt(at + 1) }) : SP_JSX.jsx("div", { className: "sh-app-name", children: app.name }),
-                !app.installed && SP_JSX.jsx("div", { className: "sh-app-badge", children: "Not installed" }),
+    }, [appId]);
+    const [art, setArt] = SP_REACT.useState(() => appArtMemo.get(appId) ?? null);
+    SP_REACT.useEffect(() => {
+        if (appArtMemo.has(appId)) {
+            setArt(appArtMemo.get(appId));
+            return;
+        }
+        let live = true;
+        (async () => {
+            for (const url of urls) {
+                const img = await new Promise((resolve) => {
+                    const i = new Image();
+                    i.crossOrigin = 'anonymous';
+                    i.onload = () => resolve(i);
+                    i.onerror = () => resolve(null);
+                    i.src = url;
+                });
+                if (!img)
+                    continue;
+                let colour = null;
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = c.height = 12;
+                    const g = c.getContext('2d');
+                    g.drawImage(img, 0, 0, 12, 12);
+                    const d = g.getImageData(0, 0, 12, 12).data;
+                    let r = 0, gg = 0, bl = 0, n = 0;
+                    for (let k = 0; k < d.length; k += 4) {
+                        const max = Math.max(d[k], d[k + 1], d[k + 2]), min = Math.min(d[k], d[k + 1], d[k + 2]);
+                        const w = 1 + (max - min) / 32; // favour the colourful pixels over grey ones
+                        r += d[k] * w; gg += d[k + 1] * w; bl += d[k + 2] * w; n += w;
+                    }
+                    colour = `rgb(${Math.round(r / n)}, ${Math.round(gg / n)}, ${Math.round(bl / n)})`;
+                }
+                catch {
+                    colour = null; // art from another origin: no colour, white glow
+                }
+                const found = { url, colour };
+                appArtMemo.set(appId, found);
+                if (live)
+                    setArt(found);
+                return;
+            }
+            appArtMemo.set(appId, { url: null, colour: null });
+            if (live)
+                setArt({ url: null, colour: null });
+        })();
+        return () => { live = false; };
+    }, [appId, urls]);
+    return art;
+}
+function AppTile({ app, first, collectionId, onFocused, big = false }) {
+    const art = useAppArt(app.appId);
+    return SP_JSX.jsx(DFL.Focusable, { className: `sh-app${big ? ' sh-app-big' : ''}`, focusClassName: "sh-app-focus", noFocusRing: true, preferredFocus: first, style: { '--sh-glow': art?.colour ?? 'rgba(255,255,255,.6)' }, onFocus: () => onFocused?.(app), onActivate: () => launchApp(app), onOKActionDescription: app.installed ? 'Open' : 'Install', onSecondaryButton: () => openPage(app.appId), onSecondaryActionDescription: 'Details', onMenuButton: (e) => appTileMenu(app, collectionId, e?.currentTarget ?? e?.target), onMenuActionDescription: 'Options', onContextMenu: (e) => { e.preventDefault?.(); appTileMenu(app, collectionId, e.currentTarget); }, onClick: () => launchApp(app), children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [
+                SP_JSX.jsxs("div", { className: "sh-app-box", children: [
+                        art?.url ? SP_JSX.jsx("img", { className: "sh-app-art", src: art.url, alt: "", draggable: false }) : SP_JSX.jsx("div", { className: "sh-app-name", children: app.name }),
+                        SP_JSX.jsx("div", { className: "sh-app-shine" }),
+                        !app.installed && SP_JSX.jsx("div", { className: "sh-app-badge", children: "Not installed" }),
+                    ] }),
                 SP_JSX.jsx("div", { className: "sh-app-label", children: app.name }),
             ] }) });
 }
 const APPS_CSS = `
-.sh-apps { position: absolute; inset: 0; overflow-y: auto; padding: 72px 56px 48px; box-sizing: border-box; color: #fff;
-  background: radial-gradient(120% 90% at 100% 0%, rgba(120, 150, 220, 0.16), transparent 60%), linear-gradient(180deg, #0f141d 0%, #07090d 100%); }
-.sh-apps-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
-.sh-apps-title { font-size: 30px; font-weight: 700; letter-spacing: .01em; }
-.sh-apps-pick { display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; font-size: 15px; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.12); color: #fff; transition: background-color 160ms ease, color 160ms ease; }
-.sh-apps-pick.sh-pick-focus { background: rgba(255,255,255,.94); color: #0b0f17; }
-.sh-apps-grid { display: flex; flex-direction: column; gap: 18px; }
-.sh-apps-row { display: grid; grid-template-columns: repeat(${APPS_COLUMNS}, minmax(0, 1fr)); gap: 18px; }
-.sh-app { position: relative; aspect-ratio: 1 / 1; border-radius: 16px; transition: transform 160ms ease; }
-.sh-app-box { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 10px 26px -14px rgba(0,0,0,.9); transition: box-shadow 160ms ease; }
+.sh-apps { position: absolute; inset: 0; overflow: hidden; color: #fff; background: #06080c; }
+.sh-apps-bg { position: absolute; inset: -80px; background-size: cover; background-position: center; filter: blur(70px) saturate(1.5); opacity: 0; transform: scale(1.1); transition: opacity 600ms ease; }
+.sh-apps-bg.on { opacity: .55; }
+.sh-apps-veil { position: absolute; inset: 0; background: radial-gradient(120% 80% at 15% 0%, transparent 0%, rgba(6,8,12,.55) 55%, rgba(6,8,12,.92) 100%), linear-gradient(180deg, rgba(6,8,12,.2) 0%, rgba(6,8,12,.75) 60%, #06080c 100%); }
+.sh-apps-scroll { position: absolute; inset: 0; overflow-y: auto; padding: 64px 56px 56px; box-sizing: border-box; scroll-behavior: smooth; }
+.sh-apps-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.sh-apps-kicker { font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .6; }
+.sh-apps-title { font-size: 40px; font-weight: 800; letter-spacing: -.01em; line-height: 1.05; margin-top: 6px; max-width: 760px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 200ms ease; }
+.sh-apps-meta { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; }
+.sh-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.12); font-weight: 600; }
+.sh-chip-dim { opacity: .7; }
+.sh-key { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.9); color: #0b0f17; font-size: 11px; font-weight: 800; }
+.sh-apps-pills { display: flex; gap: 10px; padding-top: 6px; }
+.sh-apps-pick { display: inline-flex; align-items: center; gap: 9px; padding: 10px 18px; border-radius: 999px; font-size: 15px; font-weight: 600; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(14px); color: #fff; transition: background-color 160ms ease, color 160ms ease, transform 160ms ease; }
+.sh-apps-pick.sh-pick-focus { background: rgba(255,255,255,.95); color: #0b0f17; transform: scale(1.04); }
+.sh-apps-section { margin-top: 30px; font-size: 15px; font-weight: 700; letter-spacing: .04em; opacity: .75; display: flex; align-items: baseline; gap: 10px; }
+.sh-apps-section span { font-weight: 600; opacity: .6; font-size: 13px; }
+.sh-apps-recent { display: flex; gap: 22px; margin-top: 14px; padding: 6px 4px 4px; }
+.sh-apps-grid { display: flex; flex-direction: column; gap: 22px; margin-top: 14px; padding: 6px 4px; }
+.sh-apps-row { display: grid; grid-template-columns: repeat(${APPS_COLUMNS}, minmax(0, 1fr)); gap: 22px; }
+.sh-app { position: relative; display: flex; flex-direction: column; gap: 10px; outline: none; }
+.sh-app-big { width: 168px; flex: 0 0 168px; }
+.sh-app-box { position: relative; aspect-ratio: 1 / 1; border-radius: 22px; overflow: hidden; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.1);
+  box-shadow: 0 14px 30px -16px rgba(0,0,0,.95); transition: transform 200ms cubic-bezier(.2,.8,.2,1), box-shadow 200ms ease; }
 .sh-app-art { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sh-app-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-size: 16px; font-weight: 600; }
-.sh-app-badge { position: absolute; top: 8px; left: 8px; font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.6); }
-.sh-app-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 22px 10px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, transparent, rgba(0,0,0,.78)); opacity: 0; transition: opacity 160ms ease; }
-.sh-app.sh-app-focus { transform: scale(1.06); z-index: 1; }
-.sh-app.sh-app-focus .sh-app-box { box-shadow: 0 0 0 3px #fff, 0 16px 36px -12px rgba(0,0,0,.95); }
+.sh-app-shine { position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 38%); opacity: 0; transition: opacity 200ms ease; pointer-events: none; }
+.sh-app-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-size: 16px; font-weight: 700; background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.03)); }
+.sh-app-badge { position: absolute; left: 10px; bottom: 10px; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(0,0,0,.65); backdrop-filter: blur(6px); }
+.sh-app-label { font-size: 14px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .65; transition: opacity 200ms ease; padding: 0 4px; }
+.sh-app.sh-app-focus .sh-app-box { transform: scale(1.08); box-shadow: 0 0 0 3px #fff, 0 0 34px 4px var(--sh-glow), 0 22px 44px -14px rgba(0,0,0,.95); }
+.sh-app.sh-app-focus .sh-app-shine { opacity: 1; }
 .sh-app.sh-app-focus .sh-app-label { opacity: 1; }
-.sh-apps-empty { margin-top: 12vh; text-align: center; font-size: 18px; opacity: .8; }
+.sh-apps-empty { margin: 14vh auto 0; max-width: 620px; text-align: center; font-size: 18px; line-height: 1.5; opacity: .85; }
 `;
 // ---- Web apps: a website as an app (Chrome in kiosk mode, controller navigation injected by the backend) ----
 const webappsStatus = callable('webapps_status');
@@ -21500,22 +21570,46 @@ function AppsPage() {
     const collections = steamHomeCollections();
     const chosen = collections.find((c) => c.id === appsCollection) ?? null;
     const apps = chosen ? collectionApps(chosen.id) : [];
+    const recent = apps.filter((a) => a.lastPlayed > 0).sort((p, q) => q.lastPlayed - p.lastPlayed).slice(0, 6);
+    const showRecent = recent.length >= 2 && apps.length > 6;
     const rows = [];
     for (let i = 0; i < apps.length; i += APPS_COLUMNS)
         rows.push(apps.slice(i, i + APPS_COLUMNS));
+    const [focused, setFocused] = SP_REACT.useState(null);
+    const shownApp = focused && apps.some((a) => a.appId === focused.appId) ? focused : (showRecent ? recent[0] : apps[0]) ?? null;
+    const art = useAppArt(shownApp?.appId ?? 0);
+    const isWeb = shownApp ? webAppIdSet.has(shownApp.appId >>> 0) : false;
+    const pick = (e) => chooseAppsCollection(e?.currentTarget ?? e?.target, appsCollection);
+    const pills = SP_JSX.jsxs(DFL.Focusable, { className: "sh-apps-pills", "flow-children": "row", children: [
+            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, onActivate: () => openAddWebApp(chosen?.id ?? null), onClick: () => openAddWebApp(chosen?.id ?? null), onOKActionDescription: 'Add web app', children: "+ Add web app" }),
+            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onActivate: pick, onClick: pick, onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? chosen.name : 'Choose a collection'] }) }),
+        ] });
     return SP_JSX.jsxs("div", { className: "sh-apps", children: [SP_JSX.jsx("style", { children: APPS_CSS }),
-            SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
-                    SP_JSX.jsxs("div", { className: "sh-apps-head", children: [
-                            SP_JSX.jsx("div", { className: "sh-apps-title", children: "Apps" }),
-                            SP_JSX.jsxs(DFL.Focusable, { "flow-children": "row", style: { display: 'flex', gap: 12 }, children: [
-                            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, onActivate: () => openAddWebApp(chosen?.id ?? null), onClick: () => openAddWebApp(chosen?.id ?? null), onOKActionDescription: 'Add web app', children: "+ Add web app" }),
-                            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onActivate: (e) => chooseAppsCollection(e?.currentTarget ?? e?.target, appsCollection), onClick: (e) => chooseAppsCollection(e.currentTarget, appsCollection), onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? `Collection: ${chosen.name}` : 'Choose a collection'] }) }),
-                        ] }),
-                        ] }),
-                    rows.length === 0
-                        ? SP_JSX.jsx("div", { className: "sh-apps-empty", children: chosen ? 'This collection is empty. Add a web app, or add apps to the collection in your Library.' : 'Pick one of your Steam collections and its apps show here as a grid, or press \u201cAdd web app\u201d to make a website into an app (an \u201cApps\u201d collection is made for it).' })
-                        : SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-grid", "flow-children": "column", children: rows.map((row, r) => SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-row", "flow-children": "row", navEntryPreferPosition: NAV_MAINTAIN_X, children: row.map((app, i) => SP_JSX.jsx(AppTile, { app: app, first: r === 0 && i === 0, collectionId: chosen?.id ?? null }, app.appId)) }, r)) }),
-                ] }),
+            SP_JSX.jsx("div", { className: `sh-apps-bg${art?.url ? ' on' : ''}`, style: art?.url ? { backgroundImage: `url("${art.url}")` } : undefined }),
+            SP_JSX.jsx("div", { className: "sh-apps-veil" }),
+            SP_JSX.jsx("div", { className: "sh-apps-scroll", children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
+                        SP_JSX.jsxs("div", { className: "sh-apps-head", children: [
+                                SP_JSX.jsxs("div", { children: [
+                                        SP_JSX.jsx("div", { className: "sh-apps-kicker", children: chosen ? `Apps \u00b7 ${apps.length}` : 'Apps' }),
+                                        SP_JSX.jsx("div", { className: "sh-apps-title", children: shownApp ? shownApp.name : 'Your apps' }),
+                                        shownApp && SP_JSX.jsxs("div", { className: "sh-apps-meta", children: [
+                                                SP_JSX.jsx("span", { className: "sh-chip", children: isWeb ? 'Web app' : shownApp.installed ? 'Installed' : 'Not installed' }),
+                                                SP_JSX.jsxs("span", { className: "sh-chip sh-chip-dim", children: [SP_JSX.jsx("span", { className: "sh-key", children: "A" }), shownApp.installed ? 'Open' : 'Install'] }),
+                                                SP_JSX.jsxs("span", { className: "sh-chip sh-chip-dim", children: [SP_JSX.jsx("span", { className: "sh-key", children: "X" }), "Details"] }),
+                                                SP_JSX.jsxs("span", { className: "sh-chip sh-chip-dim", children: [SP_JSX.jsx("span", { className: "sh-key", children: "\u2630" }), "Options"] }),
+                                            ] }),
+                                    ] }),
+                                pills,
+                            ] }),
+                        apps.length === 0
+                            ? SP_JSX.jsx("div", { className: "sh-apps-empty", children: chosen ? 'This collection is empty. Add a web app, or add apps to the collection in your Library.' : 'Pick one of your Steam collections and its apps show here, or press \u201cAdd web app\u201d to make a website into an app (an \u201cApps\u201d collection is made for it).' })
+                            : SP_JSX.jsxs(SP_JSX.Fragment, { children: [
+                                    showRecent && SP_JSX.jsx("div", { className: "sh-apps-section", children: "Recently used" }),
+                                    showRecent && SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-recent", "flow-children": "row", children: recent.map((app, i) => SP_JSX.jsx(AppTile, { app, big: true, first: i === 0, collectionId: chosen?.id ?? null, onFocused: setFocused }, `r${app.appId}`)) }),
+                                    SP_JSX.jsxs("div", { className: "sh-apps-section", children: ["All apps", SP_JSX.jsx("span", { children: apps.length })] }),
+                                    SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-grid", "flow-children": "column", children: rows.map((row, r) => SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-row", "flow-children": "row", navEntryPreferPosition: NAV_MAINTAIN_X, children: row.map((app, i) => SP_JSX.jsx(AppTile, { app, first: !showRecent && r === 0 && i === 0, collectionId: chosen?.id ?? null, onFocused: setFocused }, app.appId)) }, r)) }),
+                                ] }),
+                    ] }) }),
         ] });
 }
 /**
