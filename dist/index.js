@@ -20551,9 +20551,11 @@ const APPS_COLUMNS = 6;
 /** NavEntryPositionPreferences.MAINTAIN_X in @decky/ui: moving between rows keeps the column. */
 const NAV_MAINTAIN_X = 2;
 function AppsIcon() {
-    return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "currentColor", "aria-hidden": "true", children: [
-            SP_JSX.jsx("rect", { x: "3", y: "3", width: "7.5", height: "7.5", rx: "2" }), SP_JSX.jsx("rect", { x: "13.5", y: "3", width: "7.5", height: "7.5", rx: "2" }),
-            SP_JSX.jsx("rect", { x: "3", y: "13.5", width: "7.5", height: "7.5", rx: "2" }), SP_JSX.jsx("rect", { x: "13.5", y: "13.5", width: "7.5", height: "7.5", rx: "2" }),
+    // A screen with a play mark (as consoles mark their media apps): unlike the Library's icon.
+    return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
+            SP_JSX.jsx("rect", { x: "2.5", y: "3.5", width: "19", height: "13", rx: "2.5" }),
+            SP_JSX.jsx("path", { d: "M10 7.6v5.3l4.6-2.65z", fill: "currentColor", stroke: "none" }),
+            SP_JSX.jsx("path", { d: "M8 20.5h8M12 16.5v4" }),
         ] });
 }
 /** A collection's apps for the grid: everything in it (games, tools, shortcuts) but what the user hid, by name. */
