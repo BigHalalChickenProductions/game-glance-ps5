@@ -229,6 +229,46 @@
   };
   requestAnimationFrame(tick);
 
+  // ---- full screen on 16:10 ----
+  // TV interfaces (YouTube's) are drawn for 16:9 screens and leave black bars on the Deck's 16:10 one. Their 16:9 box is
+  // found and the page scaled so the box fills the screen's height, centred: the sliver cut at each side lies in the
+  // margin TV interfaces keep empty for old TVs (title-safe area), so nothing is lost.
+  let fit = { s: 1, x: 0, y: 0 };
+  const fitTv = () => {
+    if (!tvSite() || !document.body) return;
+    const W = innerWidth, H = innerHeight;
+    let box = null;
+    const walk = (el, depth) => {
+      for (const c of el.children) {
+        const r = c.getBoundingClientRect();
+        // undo our own transform to get the page's own layout
+        const w = r.width / fit.s, h = r.height / fit.s, top = (r.top - fit.y) / fit.s, left = (r.left - fit.x) / fit.s;
+        const ratio = w / Math.max(1, h);
+        if (w >= W * 0.9 && h >= H * 0.75 && h <= H - 4 && Math.abs(ratio - 16 / 9) < 0.06) {
+          if (!box || w * h > box.w * box.h) box = { w, h, top, left };
+        }
+        if (depth < 4) walk(c, depth + 1);
+      }
+    };
+    walk(document.body, 0);
+    const root = document.documentElement;
+    if (!box) {
+      if (fit.s !== 1) { root.style.transform = ''; fit = { s: 1, x: 0, y: 0 }; }
+      return;
+    }
+    const s = H / box.h;
+    const x = (W - box.w * s) / 2 - box.left * s;
+    const y = -box.top * s;
+    if (Math.abs(s - fit.s) < 0.002 && Math.abs(x - fit.x) < 1 && Math.abs(y - fit.y) < 1) return;
+    fit = { s, x, y };
+    root.style.transformOrigin = '0 0';
+    root.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+    root.style.overflow = 'hidden';
+    if (document.body) document.body.style.overflow = 'hidden';
+  };
+  setInterval(fitTv, 1000);
+  addEventListener('resize', fitTv);
+
   // a mouse or touch takes over from the highlight; the controller brings it back
   addEventListener('pointerdown', () => { if (current) current.classList.remove(FOCUS); current = null; }, true);
 })();
