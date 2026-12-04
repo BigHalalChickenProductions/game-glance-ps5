@@ -3057,6 +3057,35 @@ function useFetchAll() {
 
 /** What Home's games row shows: games, demos (as Steam's own Home does) and non-Steam shortcuts; never tools or soundtracks. */
 const isRowApp = (a) => a.app_type === GAME_APP_TYPE$1 || a.app_type === DEMO_APP_TYPE || a.app_type === SHORTCUT_APP_TYPE$1;
+/**
+ * Apps (the Apps page's collection, and web apps) stay off Home's recent games: they are opened from the Apps page.
+ * Read live from Steam's collection and cached for two seconds (the row is rebuilt often).
+ */
+let appsPageCache = { at: 0, ids: new Set() };
+function onAppsPage(appid) {
+    const now = Date.now();
+    if (now - appsPageCache.at > 2000) {
+        const ids = new Set();
+        try {
+            const id = typeof settings !== 'undefined' ? settings.get?.()?.appsCollection : '';
+            const store = globalThis.collectionStore;
+            const found = id ? (store?.GetCollection?.(id) ?? store?.userCollections?.find?.((c) => c?.id === id)) : null;
+            for (const a of Array.isArray(found?.allApps) ? found.allApps : [])
+                if (Number.isInteger(a?.appid))
+                    ids.add(a.appid >>> 0);
+        }
+        catch {
+            // no collection: only web apps
+        }
+        if (typeof webAppIdSet !== 'undefined')
+            for (const id of webAppIdSet)
+                ids.add(id);
+        appsPageCache = { at: now, ids };
+    }
+    return appsPageCache.ids.has(Number(appid) >>> 0);
+}
+/** A recent game for Home's row: isRowApp, and not one of the Apps page's apps. */
+const isHomeRecent = (a) => isRowApp(a) && !onAppsPage(a.appid);
 /** When `a` was added to the library: Steam's purchase time, else its recent activity time; 0 when neither is known. */
 function addedTime(a) {
     const purchased = Number(a.rt_purchased_time) || 0;
@@ -3073,7 +3102,7 @@ const RECENTS_LIMIT = 20;
 /** Recently played games, demos and non-Steam shortcuts, newest first. */
 function pickRecents(apps, limit = RECENTS_LIMIT) {
     return apps
-        .filter((a) => isRowApp(a) && (a.rt_last_time_played ?? 0) > 0)
+        .filter((a) => isHomeRecent(a) && (a.rt_last_time_played ?? 0) > 0)
         .sort((a, b) => (b.rt_last_time_played ?? 0) - (a.rt_last_time_played ?? 0))
         .slice(0, limit)
         .map((a) => ({
@@ -3130,7 +3159,7 @@ function pickHomeRecents({ recent, all, isHidden, includeNew, limit = RECENTS_LI
     const seen = new Set(played.map((g) => g.appId));
     const fresh = [];
     for (const a of recent) {
-        if (!a || seen.has(a.appid) || !isRowApp(a) || (a.rt_last_time_played ?? 0) > 0 || hiddenApp(a, isHidden, false))
+        if (!a || seen.has(a.appid) || !isHomeRecent(a) || (a.rt_last_time_played ?? 0) > 0 || hiddenApp(a, isHidden, false))
             continue;
         const addedAt = addedTime(a);
         if (addedAt <= 0)
@@ -3180,7 +3209,7 @@ function pickSteamHomeRecents({ recent, localPlayed, recentPurchased, localGames
     for (const a of ordered) {
         if (games.length >= limit)
             break;
-        if (!isRowApp(a) || hiddenApp(a, isHidden, false))
+        if (!isHomeRecent(a) || hiddenApp(a, isHidden, false))
             continue;
         const lastPlayed = (Number(a.rt_last_time_played) || 0) > 0 ? Number(a.rt_last_time_played) : Number(a.rt_last_time_locally_played) || 0;
         const isNew = lastPlayed <= 0;
@@ -21261,6 +21290,7 @@ var index = definePlugin(() => {
     routerHook.addGlobalComponent('ShatteredHomeMenuProbe', MainMenuProbe);
     const stopMainMenu = startMainMenuPatch();
     const stopWebAppUpdate = updateOldWebApps();
+    refreshWebAppIds();
     // A on a text box in a web app: the backend asks for Steam's on-screen keyboard (it shows over the app, as STEAM + X).
     const openKeyboard = () => {
         try {
