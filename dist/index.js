@@ -19571,6 +19571,111 @@ function showWeatherCard(w) {
     const range = w.high != null && w.low != null ? ` High ${w.high}\u00b0, low ${w.low}\u00b0.` : '';
     DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: `${w.temp}\u00b0${w.unit} \u00b7 ${words}`, strDescription: `${w.city ? `${w.city}. ` : ''}${words} now.${range} Weather from Open-Meteo, for where your internet connection is.`, strOKButtonText: 'OK', bAlertDialog: true }));
 }
+// ---- Home's volume slider (top middle): Steam's output volume, as its Quick Access slider sets it ----
+const AUDIO_ALL_OUTPUT = 1; // EAudioVolumeType.AllOutput (ui.js)
+function useSteamVolume(on) {
+    const [state, setState] = SP_REACT.useState({ id: null, volume: null });
+    SP_REACT.useEffect(() => {
+        if (!on)
+            return;
+        const audio = globalThis.SteamClient?.System?.Audio;
+        let live = true;
+        let deviceId = null;
+        const read = () => audio?.GetDevices?.()?.then((d) => {
+            if (!live || !d)
+                return;
+            deviceId = d.activeOutputDeviceId;
+            const dev = (d.vecDevices ?? []).find((x) => x.id === deviceId);
+            if (dev && typeof dev.flOutputVolume === 'number')
+                setState({ id: deviceId, volume: dev.flOutputVolume });
+        }).catch(() => { });
+        read();
+        let reg = null;
+        try {
+            reg = audio?.RegisterForDeviceVolumeChanged?.((id, type, volume) => {
+                if (live && id === deviceId && type === AUDIO_ALL_OUTPUT && typeof volume === 'number')
+                    setState({ id, volume });
+            });
+        }
+        catch {
+            reg = null;
+        }
+        const timer = setInterval(read, 15000); // the output device can change (headphones, a TV)
+        return () => { live = false; clearInterval(timer); try { reg?.unregister?.(); } catch { /* gone */ } };
+    }, [on]);
+    const set = SP_REACT.useCallback((v) => {
+        const volume = Math.max(0, Math.min(1, Math.round(v * 100) / 100));
+        setState((s) => ({ ...s, volume }));
+        try {
+            if (state.id !== null)
+                globalThis.SteamClient?.System?.Audio?.SetDeviceVolume?.(state.id, AUDIO_ALL_OUTPUT, volume);
+        }
+        catch (error) {
+            console.warn(`${LOG_PREFIX} Home: volume`, error);
+        }
+    }, [state.id]);
+    return { volume: state.volume, set };
+}
+function VolumeIcon({ level }) {
+    const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
+    return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", "aria-hidden": "true", children: [
+            SP_JSX.jsx("path", { d: "M4 9.5h3.2L12 5.5v13l-4.8-4H4z", fill: "currentColor" }),
+            level <= 0 ? SP_JSX.jsx("path", { d: "M16 9.5l5 5M21 9.5l-5 5", ...stroke }) : null,
+            level > 0 ? SP_JSX.jsx("path", { d: "M15.5 9.3a4 4 0 0 1 0 5.4", ...stroke }) : null,
+            level > 0.5 ? SP_JSX.jsx("path", { d: "M18.2 6.8a7.5 7.5 0 0 1 0 10.4", ...stroke }) : null,
+        ] });
+}
+/**
+ * The slider. Focus lands on it from the top bar (Right past the weather); A takes hold (as consoles do, so moving past
+ * it never changes the volume), then Left/Right change it 5% a step and A or B let go. A finger drags it.
+ */
+function HomeVolume({ onLeft, onDown, volRef }) {
+    const { volume, set } = useSteamVolume(true);
+    const [held, setHeld] = SP_REACT.useState(false);
+    const trackRef = SP_REACT.useRef(null);
+    if (volume === null)
+        return null;
+    const fromPointer = (e) => {
+        const r = trackRef.current?.getBoundingClientRect();
+        if (r && r.width > 0)
+            set((e.clientX - r.left) / r.width);
+    };
+    const pct = Math.round(volume * 100);
+    return SP_JSX.jsx(DFL.Focusable, { className: `gh-volume${held ? ' gh-volume-held' : ''}`, focusClassName: "gh-volume-focus", noFocusRing: true, ref: volRef, onBlur: () => setHeld(false), onOKActionDescription: held ? 'Done' : 'Change volume', onButtonDown: (evt) => {
+            const button = Number(evt?.detail?.button);
+            const stop = () => { evt.preventDefault?.(); evt.stopPropagation?.(); };
+            if (button === 1 || (button === 2 && held)) { // A: take hold / let go; B: let go
+                stop();
+                if (!evt?.detail?.is_repeat)
+                    setHeld(!held && button === 1);
+                return;
+            }
+            if (button === 11 || button === 12) {
+                stop();
+                if (held)
+                    set(volume + (button === 12 ? 0.05 : -0.05));
+                else if (button === 11)
+                    onLeft?.();
+                return;
+            }
+            if (button === 9) {
+                stop();
+                return;
+            }
+            if (button === 10) {
+                stop();
+                setHeld(false);
+                onDown?.(evt);
+            }
+        }, children: SP_JSX.jsxs("div", { className: "gh-volume-in", onPointerDown: (e) => { e.stopPropagation?.(); e.currentTarget.setPointerCapture?.(e.pointerId); fromPointer(e); }, onPointerMove: (e) => { if (e.buttons) fromPointer(e); }, children: [
+                SP_JSX.jsx("span", { className: "gh-volume-icon", children: SP_JSX.jsx(VolumeIcon, { level: volume }) }),
+                SP_JSX.jsxs("div", { className: "gh-volume-track", ref: trackRef, children: [
+                        SP_JSX.jsx("div", { className: "gh-volume-fill", style: { width: `${pct}%` } }),
+                        SP_JSX.jsx("div", { className: "gh-volume-knob", style: { left: `${pct}%` } }),
+                    ] }),
+                SP_JSX.jsx("span", { className: "gh-volume-pct", children: pct }),
+            ] }) });
+}
 const TOPBAR_CSS = `
 .gh-topbar { position: absolute; left: ${STATUS_BAR.right}px; top: ${STATUS_BAR.centreY - SOURCE_PILL.height / 2}px; height: ${SOURCE_PILL.height}px;
   display: flex; align-items: center; gap: 2px; padding: 0 3px; border-radius: 999px; border: 1px solid; pointer-events: auto;
@@ -19580,6 +19685,22 @@ const TOPBAR_CSS = `
 .gh-top-chip svg { font-size: 17px; display: block; }
 .gh-top-chip.gh-top-focus { background: rgba(255,255,255,.95); color: #0b0f17; }
 .gh-top-temp { font-variant-numeric: tabular-nums; }
+.gh-volume { position: absolute; left: 50%; top: ${STATUS_BAR.centreY - SOURCE_PILL.height / 2}px; height: ${SOURCE_PILL.height}px; width: 236px;
+  transform: translateX(-50%); border-radius: 999px; border: 1px solid; pointer-events: auto; ${sourcePillLook(px$3)} padding: 0 14px;
+  color: rgba(255,255,255,.92); transition: box-shadow 160ms ease, background-color 160ms ease; }
+.gh-volume-in { display: flex; align-items: center; gap: 10px; height: 100%; touch-action: none; }
+.gh-volume-icon svg { font-size: 18px; display: block; }
+.gh-volume-track { position: relative; flex: 1; height: 4px; border-radius: 999px; background: rgba(255,255,255,.22); transition: height 160ms ease; }
+.gh-volume-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: #fff; }
+.gh-volume-knob { position: absolute; top: 50%; width: 0; height: 0; border-radius: 50%; background: #fff; transform: translate(-50%, -50%);
+  box-shadow: 0 1px 6px rgba(0,0,0,.45); transition: width 160ms ease, height 160ms ease; }
+.gh-volume-pct { min-width: 26px; text-align: right; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 160ms ease; }
+.gh-volume.gh-volume-focus { box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.gh-volume.gh-volume-focus .gh-volume-knob, .gh-volume:hover .gh-volume-knob { width: 12px; height: 12px; }
+.gh-volume.gh-volume-focus .gh-volume-pct, .gh-volume-held .gh-volume-pct { opacity: 1; }
+.gh-volume-held { background: rgba(255,255,255,.16); }
+.gh-volume-held .gh-volume-track { height: 6px; }
+.gh-volume-held .gh-volume-knob { width: 16px !important; height: 16px !important; }
 `;
 /**
  * The top-left pill: Search (Steam's search page), Apps (Shattered Home's Apps page) and the weather (A: today's card).
@@ -19616,6 +19737,7 @@ function HomeTopBar({ hidden, barRef, onDown }) {
     };
     const chipEl = (key, label, icon, onPress, extra) => (actions.current[key] = onPress, SP_JSX.jsx(DFL.Focusable, { className: "gh-top-chip", "data-chip": key, focusClassName: "gh-top-focus", noFocusRing: true, onActivate: onPress, onClick: onPress, onPointerUp: (e) => { e.stopPropagation?.(); onPress(); }, onOKActionDescription: label, children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [icon, extra ?? SP_JSX.jsx("span", { children: label })] }) }, key));
     const kind = weather ? weatherKind(weather.code, weather.day) : null;
+    const volRef = SP_REACT.useRef(null);
     return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), doc &&
                 SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gh-topbar-host", style: { position: 'fixed', top: 0, left: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top left', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z + 4500, pointerEvents: 'none', opacity: away ? 0 : 1, transition: 'opacity 200ms' }, children: [
                         SP_JSX.jsx("style", { children: TOPBAR_CSS }),
@@ -19638,6 +19760,10 @@ function HomeTopBar({ hidden, barRef, onDown }) {
                                     const next = chips[Math.max(0, Math.min(chips.length - 1, (at < 0 ? 0 : at) + (button === 12 ? 1 : -1)))];
                                     evt.preventDefault?.();
                                     evt.stopPropagation?.();
+                                    if (button === 12 && at === chips.length - 1 && volRef.current) { // past the weather: the volume slider
+                                        focusElement(volRef.current, 'the volume slider');
+                                        return;
+                                    }
                                     if (next && next !== chips[at])
                                         focusElement(next, 'the top bar');
                                     return;
@@ -19651,8 +19777,14 @@ function HomeTopBar({ hidden, barRef, onDown }) {
                             }, children: [
                                 chip('search', 'Search', SP_JSX.jsx(SearchIcon, {}), () => { try { DFL.Navigation.Navigate('/search/tab/All'); } catch (error) { console.warn(`${LOG_PREFIX} Home: search`, error); } }),
                                 chip('apps', 'Apps', SP_JSX.jsx(AppsIcon, {}), () => { try { DFL.Navigation.Navigate(APPS_ROUTE); } catch (error) { console.warn(`${LOG_PREFIX} Home: Apps`, error); } }),
+                                null,
                                 weather && chip('weather', `${weather.temp}\u00b0`, SP_JSX.jsx(WeatherIcon, { kind: kind.kind }), () => showWeatherCard(weather), SP_JSX.jsx("span", { className: "gh-top-temp", children: `${weather.temp}\u00b0` })),
                             ] }),
+                        SP_JSX.jsx(HomeVolume, { volRef, onDown, onLeft: () => {
+                                const chips = [...(barRef.current?.querySelectorAll?.('.gh-top-chip') ?? [])];
+                                if (chips.length)
+                                    focusElement(chips[chips.length - 1], 'the top bar');
+                            } }),
                     ] }), doc.body)] });
 }
 function SpotlightHome() {
@@ -20825,12 +20957,8 @@ const APPS_COLUMNS = 6;
 /** NavEntryPositionPreferences.MAINTAIN_X in @decky/ui: moving between rows keeps the column. */
 const NAV_MAINTAIN_X = 2;
 function AppsIcon() {
-    // A screen with a play mark (as consoles mark their media apps): unlike the Library's icon.
-    return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
-            SP_JSX.jsx("rect", { x: "2.5", y: "3.5", width: "19", height: "13", rx: "2.5" }),
-            SP_JSX.jsx("path", { d: "M10 7.6v5.3l4.6-2.65z", fill: "currentColor", stroke: "none" }),
-            SP_JSX.jsx("path", { d: "M8 20.5h8M12 16.5v4" }),
-        ] });
+    // A play mark, rounded: Apps (unlike the Library's grid).
+    return SP_JSX.jsx("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "currentColor", "aria-hidden": "true", children: SP_JSX.jsx("path", { d: "M8 4.9c0-1.15 1.25-1.87 2.25-1.3l10.2 6.1c.97.58.97 1.99 0 2.58l-10.2 6.1C9.25 19 8 18.28 8 17.12z" }) });
 }
 /** A collection's apps for the grid: everything in it (games, tools, shortcuts) but what the user hid, by name. */
 function collectionApps(id) {
