@@ -19599,14 +19599,39 @@ function HomeTopBar({ hidden, barRef, onDown }) {
     const weather = useWeather(true);
     const canvas = homeCanvas(width, height);
     const away = hidden || focusInBar || menuShown;
-    const chip = (key, label, icon, onPress, extra) => SP_JSX.jsx(DFL.Focusable, { className: "gh-top-chip", focusClassName: "gh-top-focus", noFocusRing: true, onActivate: onPress, onClick: onPress, onOKActionDescription: label, children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [icon, extra ?? SP_JSX.jsx("span", { children: label })] }) }, key);
+    // Each button's action, by name: A is handled by the pill itself (Home's own A handling would take it otherwise),
+    // a tap by a plain click listener.
+    const actions = SP_REACT.useRef({});
+    const lastRun = SP_REACT.useRef(0);
+    const chip = (key, label, icon, press, extra) => {
+        // one action per press, however many of A, click and tap report it
+        const onPress = () => {
+            const now = Date.now();
+            if (now - lastRun.current < 500)
+                return;
+            lastRun.current = now;
+            press();
+        };
+        return chipEl(key, label, icon, onPress, extra);
+    };
+    const chipEl = (key, label, icon, onPress, extra) => (actions.current[key] = onPress, SP_JSX.jsx(DFL.Focusable, { className: "gh-top-chip", "data-chip": key, focusClassName: "gh-top-focus", noFocusRing: true, onActivate: onPress, onClick: onPress, onPointerUp: (e) => { e.stopPropagation?.(); onPress(); }, onOKActionDescription: label, children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [icon, extra ?? SP_JSX.jsx("span", { children: label })] }) }, key));
     const kind = weather ? weatherKind(weather.code, weather.day) : null;
     return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), doc &&
-                SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gh-topbar-host", style: { position: 'fixed', top: 0, left: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top left', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z, pointerEvents: 'none', opacity: away ? 0 : 1, transition: 'opacity 200ms' }, children: [
+                SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gh-topbar-host", style: { position: 'fixed', top: 0, left: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top left', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z + 4500, pointerEvents: 'none', opacity: away ? 0 : 1, transition: 'opacity 200ms' }, children: [
                         SP_JSX.jsx("style", { children: TOPBAR_CSS }),
                         SP_JSX.jsx(DFL.Focusable, { className: "gh-topbar", "flow-children": "row", ref: barRef, onButtonDown: (evt) => {
                                 // Left/Right between the buttons here (Home's own d-pad handling would take them otherwise).
                                 const button = Number(evt?.detail?.button);
+                                if (button === 1) { // A: the selected button's action
+                                    const chips = [...(barRef.current?.querySelectorAll?.('.gh-top-chip') ?? [])];
+                                    const focused = chips.find((c) => c.classList.contains('gh-top-focus') || c === c.ownerDocument.activeElement || c.contains(c.ownerDocument.activeElement)) ?? chips[0];
+                                    const run = actions.current[focused?.getAttribute?.('data-chip')];
+                                    evt.preventDefault?.();
+                                    evt.stopPropagation?.();
+                                    if (run && !evt?.detail?.is_repeat)
+                                        run();
+                                    return;
+                                }
                                 if (button === 11 || button === 12) {
                                     const chips = [...(barRef.current?.querySelectorAll?.('.gh-top-chip') ?? [])];
                                     const at = chips.findIndex((c) => c.classList.contains('gh-top-focus') || c === c.ownerDocument.activeElement || c.contains(c.ownerDocument.activeElement));
