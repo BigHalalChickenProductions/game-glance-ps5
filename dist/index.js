@@ -21240,6 +21240,18 @@ function useAppArt(appId) {
                 if (!img)
                     continue;
                 let colour = null;
+                let soft = null;
+                try {
+                    // The backdrop: the art drawn tiny (24 px) and stretched by the page, which blurs it without a CSS
+                    // filter (on the Deck a blur filter on a large picture can be skipped, leaving the art zoomed in).
+                    const t = document.createElement('canvas');
+                    t.width = t.height = 24;
+                    t.getContext('2d').drawImage(img, 0, 0, 24, 24);
+                    soft = t.toDataURL('image/png');
+                }
+                catch {
+                    soft = null;
+                }
                 try {
                     const c = document.createElement('canvas');
                     c.width = c.height = 12;
@@ -21257,7 +21269,7 @@ function useAppArt(appId) {
                 catch {
                     colour = null; // art from another origin: no colour, white glow
                 }
-                const found = { url, colour };
+                const found = { url, colour, soft };
                 appArtMemo.set(appId, found);
                 if (live)
                     setArt(found);
@@ -21283,9 +21295,9 @@ function AppTile({ app, first, collectionId, onFocused, big = false }) {
             ] }) });
 }
 const APPS_CSS = `
-.sh-apps { position: absolute; inset: 0; overflow: hidden; color: #fff; background: #06080c; }
-.sh-apps-bg { position: absolute; inset: -80px; background-size: cover; background-position: center; filter: blur(70px) saturate(1.5); opacity: 0; transform: scale(1.1); transition: opacity 600ms ease; }
-.sh-apps-bg.on { opacity: .55; }
+.sh-apps { position: absolute; inset: 0; overflow: clip; color: #fff; background: #06080c; }
+.sh-apps-bg { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: no-repeat; opacity: 0; transition: opacity 600ms ease, background-color 600ms ease; }
+.sh-apps-bg.on { opacity: .5; }
 .sh-apps-veil { position: absolute; inset: 0; background: radial-gradient(120% 80% at 15% 0%, transparent 0%, rgba(6,8,12,.55) 55%, rgba(6,8,12,.92) 100%), linear-gradient(180deg, rgba(6,8,12,.2) 0%, rgba(6,8,12,.75) 60%, #06080c 100%); }
 .sh-apps-scroll { position: absolute; inset: 0; overflow-y: auto; padding: 64px 56px 56px; box-sizing: border-box; scroll-behavior: smooth; }
 .sh-apps-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
@@ -21585,7 +21597,7 @@ function AppsPage() {
             SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onActivate: pick, onClick: pick, onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? chosen.name : 'Choose a collection'] }) }),
         ] });
     return SP_JSX.jsxs("div", { className: "sh-apps", children: [SP_JSX.jsx("style", { children: APPS_CSS }),
-            SP_JSX.jsx("div", { className: `sh-apps-bg${art?.url ? ' on' : ''}`, style: art?.url ? { backgroundImage: `url("${art.url}")` } : undefined }),
+            SP_JSX.jsx("div", { className: `sh-apps-bg${art?.soft || art?.colour ? ' on' : ''}`, style: art?.soft ? { backgroundImage: `url("${art.soft}")` } : art?.colour ? { backgroundImage: `radial-gradient(90% 70% at 20% 10%, ${art.colour}, transparent 70%)` } : undefined }),
             SP_JSX.jsx("div", { className: "sh-apps-veil" }),
             SP_JSX.jsx("div", { className: "sh-apps-scroll", children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
                         SP_JSX.jsxs("div", { className: "sh-apps-head", children: [
