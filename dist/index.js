@@ -19444,7 +19444,56 @@ function useBoxSize(ref) {
     return size;
 }
 // ---- Home's top bar: Search, Apps and the weather, in a glass pill at the top-left (as the status bar is at the right) ----
-const homeWeatherCall = callable('home_weather');
+/**
+ * The weather, fetched here (Decky's fetchNoCors, as the HowLongToBeat lookups are): the place from the internet
+ * connection (ipapi.co, then ipwho.is), the weather from Open-Meteo. °F in the US and the few places that use it.
+ */
+const FAHRENHEIT_COUNTRIES = new Set(['US', 'LR', 'MM', 'BS', 'BZ', 'KY', 'PW', 'FM', 'MH', 'PR', 'GU', 'VI', 'AS', 'MP']);
+async function webJson(url) {
+    let response;
+    try {
+        response = await fetchNoCors(url, { method: 'GET', headers: { Accept: 'application/json' } });
+    }
+    catch {
+        response = await fetch(url);
+    }
+    if (!response?.ok)
+        throw new Error(`HTTP ${response?.status}`);
+    return response.json();
+}
+let weatherPlace = null;
+async function findWeatherPlace() {
+    if (weatherPlace)
+        return weatherPlace;
+    const tries = [
+        async () => { const d = await webJson('https://ipapi.co/json/'); return { lat: d.latitude, lon: d.longitude, city: d.city, country: d.country_code }; },
+        async () => { const d = await webJson('https://ipwho.is/'); return { lat: d.latitude, lon: d.longitude, city: d.city, country: d.country_code }; },
+    ];
+    for (const attempt of tries) {
+        try {
+            const p = await attempt();
+            if (Number.isFinite(p.lat) && Number.isFinite(p.lon))
+                return (weatherPlace = { ...p, city: p.city ?? '', country: String(p.country ?? '').toUpperCase() });
+        }
+        catch {
+            // next
+        }
+    }
+    return null;
+}
+async function homeWeatherCall() {
+    const place = await findWeatherPlace();
+    if (!place)
+        return null;
+    const f = FAHRENHEIT_COUNTRIES.has(place.country);
+    const q = new URLSearchParams({ latitude: place.lat.toFixed(3), longitude: place.lon.toFixed(3), current: 'temperature_2m,weather_code,is_day', daily: 'temperature_2m_max,temperature_2m_min', forecast_days: '1', timezone: 'auto', temperature_unit: f ? 'fahrenheit' : 'celsius' });
+    const d = await webJson(`https://api.open-meteo.com/v1/forecast?${q}`);
+    const t = d?.current?.temperature_2m;
+    if (typeof t !== 'number')
+        return null;
+    const hi = d?.daily?.temperature_2m_max?.[0], lo = d?.daily?.temperature_2m_min?.[0];
+    return { temp: Math.round(t), unit: f ? 'F' : 'C', code: Number(d.current.weather_code) || 0, day: d.current.is_day !== 0, high: typeof hi === 'number' ? Math.round(hi) : null, low: typeof lo === 'number' ? Math.round(lo) : null, city: place.city };
+}
 let weatherNow = null;
 let weatherAt = 0;
 const weatherListeners = new Set();
@@ -19459,8 +19508,9 @@ async function loadWeather(force = false) {
             weatherListeners.forEach((f) => f(w));
         }
     }
-    catch {
-        weatherAt = 0; // try again on the next look
+    catch (error) {
+        weatherAt = Date.now() - 14 * 60000; // try again in a minute
+        console.warn(`${LOG_PREFIX} Home: weather`, error);
     }
 }
 function useWeather(on) {
@@ -19554,8 +19604,27 @@ function HomeTopBar({ hidden, barRef, onDown }) {
     return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), doc &&
                 SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gh-topbar-host", style: { position: 'fixed', top: 0, left: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top left', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z, pointerEvents: 'none', opacity: away ? 0 : 1, transition: 'opacity 200ms' }, children: [
                         SP_JSX.jsx("style", { children: TOPBAR_CSS }),
-                        SP_JSX.jsx(DFL.Focusable, { className: "gh-topbar", "flow-children": "row", ref: barRef, onButtonDown: onDown, children: [
-                                chip('search', 'Search', SP_JSX.jsx(SearchIcon, {}), () => { try { DFL.Navigation.Navigate('/search'); } catch (error) { console.warn(`${LOG_PREFIX} Home: search`, error); } }),
+                        SP_JSX.jsx(DFL.Focusable, { className: "gh-topbar", "flow-children": "row", ref: barRef, onButtonDown: (evt) => {
+                                // Left/Right between the buttons here (Home's own d-pad handling would take them otherwise).
+                                const button = Number(evt?.detail?.button);
+                                if (button === 11 || button === 12) {
+                                    const chips = [...(barRef.current?.querySelectorAll?.('.gh-top-chip') ?? [])];
+                                    const at = chips.findIndex((c) => c.classList.contains('gh-top-focus') || c === c.ownerDocument.activeElement || c.contains(c.ownerDocument.activeElement));
+                                    const next = chips[Math.max(0, Math.min(chips.length - 1, (at < 0 ? 0 : at) + (button === 12 ? 1 : -1)))];
+                                    evt.preventDefault?.();
+                                    evt.stopPropagation?.();
+                                    if (next && next !== chips[at])
+                                        focusElement(next, 'the top bar');
+                                    return;
+                                }
+                                if (button === 9) { // Up: nothing above here
+                                    evt.preventDefault?.();
+                                    evt.stopPropagation?.();
+                                    return;
+                                }
+                                onDown?.(evt);
+                            }, children: [
+                                chip('search', 'Search', SP_JSX.jsx(SearchIcon, {}), () => { try { DFL.Navigation.Navigate('/search/tab/All'); } catch (error) { console.warn(`${LOG_PREFIX} Home: search`, error); } }),
                                 chip('apps', 'Apps', SP_JSX.jsx(AppsIcon, {}), () => { try { DFL.Navigation.Navigate(APPS_ROUTE); } catch (error) { console.warn(`${LOG_PREFIX} Home: Apps`, error); } }),
                                 weather && chip('weather', `${weather.temp}\u00b0`, SP_JSX.jsx(WeatherIcon, { kind: kind.kind }), () => showWeatherCard(weather), SP_JSX.jsx("span", { className: "gh-top-temp", children: `${weather.temp}\u00b0` })),
                             ] }),
@@ -20962,6 +21031,25 @@ function siteColor(url) {
         h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return tones[h % tones.length];
 }
+/** The site's icon (Google's favicon service, 256 px), base64 PNG: fetched here, the backend's way as a fallback. */
+async function siteIconB64(url) {
+    try {
+        const host = new URL(/^[a-z]+:\/\//i.test(url) ? url : `https://${url}`).host;
+        const response = await fetchNoCors(`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=256`, { method: 'GET' });
+        if (response?.ok) {
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            let bin = '';
+            for (let i = 0; i < bytes.length; i += 0x8000)
+                bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            if (bin.length > 0)
+                return btoa(bin);
+        }
+    }
+    catch {
+        // fall back
+    }
+    return webappIcon(url).catch(() => null);
+}
 const loadWebAppImage = (src) => new Promise((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -21034,7 +21122,7 @@ async function createWebApp(app, collectionId) {
         }
     }
     try {
-        const art = await webAppArt(app, await webappIcon(app.url).catch(() => null));
+        const art = await webAppArt(app, await siteIconB64(app.url));
         await api.SetCustomArtworkForApp?.(appId, art.square, 'png', 0); // capsule: the Apps tile
         await api.SetCustomArtworkForApp?.(appId, art.wide, 'png', 3); // header: Steam's own lists
     }
