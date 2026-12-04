@@ -3591,7 +3591,7 @@ function readScreensaverOptions(raw) {
 }
 
 const KEY$2 = 'settings';
-const DEFAULTS = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, statusAvatar: false, gameLogo: false, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', playButtonStyle: 'glass', homeDescription: 'glass', launchAnimation: true, backAnimation: true, gameSheet: true, openAnimation: 'smooth', homeGrayUninstalled: true, heroFit: 'fill', feedTabs: FEED_TABS_DEFAULT, screensaver: SCREENSAVER_DEFAULTS, steamSettingsStyle: true, appsCollection: '' };
+const DEFAULTS = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, statusAvatar: false, gameLogo: false, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', playButtonStyle: 'glass', homeDescription: 'glass', launchAnimation: true, backAnimation: true, gameSheet: true, openAnimation: 'smooth', homeGrayUninstalled: true, heroFit: 'fill', feedTabs: FEED_TABS_DEFAULT, screensaver: SCREENSAVER_DEFAULTS, steamSettingsStyle: true, appsCollection: '', homeTopBar: true };
 function createSettingsStore(kv) {
     let current = { ...DEFAULTS };
     let retained = {};
@@ -3618,6 +3618,7 @@ function createSettingsStore(kv) {
                 statusAvatar: pick('statusAvatar'),
                 gameLogo: pick('gameLogo'),
                 steamSettingsStyle: pick('steamSettingsStyle'),
+                homeTopBar: pick('homeTopBar'),
                 appsCollection: typeof raw?.appsCollection === 'string' ? raw.appsCollection : '',
                 homeRow: typeof raw?.homeRow === 'string' && raw.homeRow !== '' ? raw.homeRow : DEFAULTS.homeRow,
                 homeRowSort: rowSortOf(raw?.homeRowSort),
@@ -3743,6 +3744,11 @@ function createSettingsStore(kv) {
             current = { ...current, gameLogo };
             emit();
             await persist({ gameLogo });
+        },
+        async setHomeTopBar(homeTopBar) {
+            current = { ...current, homeTopBar };
+            emit();
+            await persist({ homeTopBar });
         },
         async setAppsCollection(appsCollection) {
             current = { ...current, appsCollection };
@@ -4213,6 +4219,7 @@ function spotlightRows(s, collectionRow) {
     rows.push('statusBar');
     if (s.homeStatusBar)
         rows.push('statusAvatar');
+    rows.push('topBar');
     return rows;
 }
 
@@ -4382,7 +4389,7 @@ const HERO_FIT_COPY = {
     fit: 'Shows the whole art at the top, with a blurred copy behind it.',
 };
 function SettingsPanel() {
-    const { enabled, autoPreload, spotlightHome, wishlistDeals, cleanPage, homeStatusBar, statusAvatar, gameLogo, homeRow, homeRowSort, homeRowStyle, playButtonStyle, homeDescription, launchAnimation, backAnimation, gameSheet, openAnimation, homeGrayUninstalled, heroFit, feedTabs, screensaver, steamSettingsStyle } = useSettings();
+    const { enabled, autoPreload, spotlightHome, wishlistDeals, cleanPage, homeStatusBar, statusAvatar, gameLogo, homeRow, homeRowSort, homeRowStyle, playButtonStyle, homeDescription, launchAnimation, backAnimation, gameSheet, openAnimation, homeGrayUninstalled, heroFit, feedTabs, screensaver, steamSettingsStyle, homeTopBar } = useSettings();
     // Read when the panel opens, so a collection made since shows up.
     const collections = SP_REACT.useMemo(steamHomeCollections, []);
     const rowChosen = collections.some((c) => c.id === homeRow) ? homeRow : RECENT_ROW;
@@ -4433,6 +4440,7 @@ function SettingsPanel() {
         rowStyle: (SP_JSX.jsx(DFL.DropdownItem, { label: "Games row style", description: "Steam: the first game stays wide and selection moves along the row. Spotlight: the selected game stays wide at the left. Minimal: all cards stay small. PS5: square tiles along the top, with the game's title and Play button at the bottom.", menuLabel: "Games row style", rgOptions: [{ data: 'steam', label: 'Steam' }, { data: 'spotlight', label: 'Spotlight' }, { data: 'minimal', label: 'Minimal' }, { data: 'ps5', label: 'PS5' }], selectedOption: homeRowStyle, onChange: (option) => settings.setHomeRowStyle(option.data) })),
         grayUninstalled: (SP_JSX.jsx(DFL.ToggleField, { label: "Gray out uninstalled games", description: "Shows uninstalled Steam games in gray until selected. Turn off to keep their artwork in color.", checked: homeGrayUninstalled, onChange: (value) => settings.setHomeGrayUninstalled(value) })),
         wishlistDeals: (SP_JSX.jsx(DFL.ToggleField, { label: "Show wishlist deals", description: "Sends your Steam ID to Steam's public store to find games on sale from your wishlist. Off by default.", checked: wishlistDeals, onChange: (value) => settings.setWishlistDeals(value) })),
+        topBar: (SP_JSX.jsx(DFL.ToggleField, { label: "Search, Apps and weather", description: "A pill at the top-left of Home: Steam's search, your Apps page and the weather where you are. Press Up from the games to reach it.", checked: homeTopBar !== false, onChange: (value) => settings.setHomeTopBar(value) })),
         statusBar: (SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right. Moving up to Steam's own top bar hides it.", checked: homeStatusBar, onChange: (value) => settings.setHomeStatusBar(value) })),
         statusAvatar: (SP_JSX.jsx(DFL.ToggleField, { label: "Profile picture in the status bar", description: "Shows your avatar, round and ringed in your online colour, instead of the dot.", checked: statusAvatar, onChange: (value) => settings.setStatusAvatar(value) })),
         news: (SP_JSX.jsx(DFL.ToggleField, { label: "What's new", description: "News and events from your games, and recently updated games.", checked: feedTabs.news, onChange: (value) => settings.setFeedTab('news', value) })),
@@ -19435,6 +19443,124 @@ function useBoxSize(ref) {
     }, [ref]);
     return size;
 }
+// ---- Home's top bar: Search, Apps and the weather, in a glass pill at the top-left (as the status bar is at the right) ----
+const homeWeatherCall = callable('home_weather');
+let weatherNow = null;
+let weatherAt = 0;
+const weatherListeners = new Set();
+async function loadWeather(force = false) {
+    if (!force && Date.now() - weatherAt < 15 * 60000)
+        return;
+    weatherAt = Date.now();
+    try {
+        const w = await homeWeatherCall();
+        if (w && typeof w.temp === 'number') {
+            weatherNow = w;
+            weatherListeners.forEach((f) => f(w));
+        }
+    }
+    catch {
+        weatherAt = 0; // try again on the next look
+    }
+}
+function useWeather(on) {
+    const [w, setW] = SP_REACT.useState(weatherNow);
+    SP_REACT.useEffect(() => {
+        if (!on)
+            return;
+        weatherListeners.add(setW);
+        loadWeather();
+        const timer = setInterval(() => loadWeather(), 5 * 60000);
+        return () => { weatherListeners.delete(setW); clearInterval(timer); };
+    }, [on]);
+    return on ? w : null;
+}
+/** WMO weather codes (Open-Meteo) as a kind and words. */
+function weatherKind(code, day) {
+    if (code === 0)
+        return { kind: day ? 'sun' : 'moon', words: day ? 'Sunny' : 'Clear' };
+    if (code <= 2)
+        return { kind: day ? 'partly' : 'partly-night', words: 'Partly cloudy' };
+    if (code === 3)
+        return { kind: 'cloud', words: 'Cloudy' };
+    if (code === 45 || code === 48)
+        return { kind: 'fog', words: 'Foggy' };
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82))
+        return { kind: 'rain', words: code >= 80 ? 'Showers' : code <= 57 ? 'Drizzle' : 'Rain' };
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86)
+        return { kind: 'snow', words: 'Snow' };
+    if (code >= 95)
+        return { kind: 'storm', words: 'Thunderstorms' };
+    return { kind: 'cloud', words: 'Cloudy' };
+}
+function WeatherIcon({ kind }) {
+    const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
+    const cloud = SP_JSX.jsx("path", { d: "M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z", ...stroke });
+    const sun = (cx, cy, r) => SP_JSX.jsxs("g", { children: [SP_JSX.jsx("circle", { cx, cy, r, ...stroke }), ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
+                const rad = (a * Math.PI) / 180;
+                return SP_JSX.jsx("path", { d: `M${cx + Math.cos(rad) * (r + 2.2)} ${cy + Math.sin(rad) * (r + 2.2)}L${cx + Math.cos(rad) * (r + 4.2)} ${cy + Math.sin(rad) * (r + 4.2)}`, ...stroke }, a);
+            })] });
+    const parts = {
+        sun: [sun(12, 12, 4.2)],
+        moon: [SP_JSX.jsx("path", { d: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z", ...stroke }, "m")],
+        partly: [SP_JSX.jsx("g", { transform: "translate(-3 -4) scale(.8)", children: sun(12, 12, 4) }, "s"), cloud],
+        'partly-night': [SP_JSX.jsx("path", { d: "M11 4.5A5 5 0 0 0 16.5 10", ...stroke }, "m"), cloud],
+        cloud: [cloud],
+        fog: [SP_JSX.jsx("path", { d: "M4 9h16M3 13h18M5 17h14", ...stroke }, "f")],
+        rain: [SP_JSX.jsx("path", { d: "M7 14h10a3.5 3.5 0 0 0 .4-6.97A5.5 5.5 0 0 0 6.6 8 3 3 0 0 0 7 14z", ...stroke }, "c"), SP_JSX.jsx("path", { d: "M9 17l-1 3M13 17l-1 3M17 17l-1 3", ...stroke }, "r")],
+        snow: [SP_JSX.jsx("path", { d: "M7 14h10a3.5 3.5 0 0 0 .4-6.97A5.5 5.5 0 0 0 6.6 8 3 3 0 0 0 7 14z", ...stroke }, "c"), SP_JSX.jsx("path", { d: "M9 18h.01M13 18h.01M17 18h.01M11 21h.01M15 21h.01", ...stroke, strokeWidth: 2.6 }, "s")],
+        storm: [SP_JSX.jsx("path", { d: "M7 14h10a3.5 3.5 0 0 0 .4-6.97A5.5 5.5 0 0 0 6.6 8 3 3 0 0 0 7 14z", ...stroke }, "c"), SP_JSX.jsx("path", { d: "M12.5 15l-2 3.5h3l-2 3.5", ...stroke }, "b")],
+    };
+    return SP_JSX.jsx("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", "aria-hidden": "true", children: parts[kind] ?? parts.cloud });
+}
+function SearchIcon() {
+    return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", "aria-hidden": "true", children: [SP_JSX.jsx("circle", { cx: "10.5", cy: "10.5", r: "6" }), SP_JSX.jsx("path", { d: "M15 15l5 5" })] });
+}
+function showWeatherCard(w) {
+    const { words } = weatherKind(w.code, w.day);
+    const range = w.high != null && w.low != null ? ` High ${w.high}\u00b0, low ${w.low}\u00b0.` : '';
+    DFL.showModal(SP_JSX.jsx(DFL.ConfirmModal, { strTitle: `${w.temp}\u00b0${w.unit} \u00b7 ${words}`, strDescription: `${w.city ? `${w.city}. ` : ''}${words} now.${range} Weather from Open-Meteo, for where your internet connection is.`, strOKButtonText: 'OK', bAlertDialog: true }));
+}
+const TOPBAR_CSS = `
+.gh-topbar { position: absolute; left: ${STATUS_BAR.right}px; top: ${STATUS_BAR.centreY - SOURCE_PILL.height / 2}px; height: ${SOURCE_PILL.height}px;
+  display: flex; align-items: center; gap: 2px; padding: 0 3px; border-radius: 999px; border: 1px solid; pointer-events: auto;
+  ${sourcePillLook(px$3)} padding: 0 3px; color: rgba(255,255,255,.9); transition: opacity 200ms ease; }
+.gh-top-chip { display: inline-flex; align-items: center; gap: 7px; height: ${SOURCE_PILL.height - 8}px; padding: 0 11px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; white-space: nowrap; color: inherit; transition: background-color 140ms ease, color 140ms ease; }
+.gh-top-chip svg { font-size: 17px; display: block; }
+.gh-top-chip.gh-top-focus { background: rgba(255,255,255,.95); color: #0b0f17; }
+.gh-top-temp { font-variant-numeric: tabular-nums; }
+`;
+/**
+ * The top-left pill: Search (Steam's search page), Apps (Shattered Home's Apps page) and the weather (A: today's card).
+ * Drawn on Home's canvas scale in a body portal, like the status bar; its buttons are in Steam's focus tree (Up from the
+ * games, Down back to them).
+ */
+function HomeTopBar({ hidden, barRef, onDown }) {
+    const [doc, setDoc] = SP_REACT.useState(null);
+    const marker = SP_REACT.useCallback((el) => {
+        if (el)
+            setDoc(el.ownerDocument);
+    }, []);
+    const win = doc?.defaultView ?? null;
+    const { width, height } = useViewport(win);
+    const focusInBar = useFocusInTopBar(doc);
+    const menuShown = useMenuOpen(doc);
+    const weather = useWeather(true);
+    const canvas = homeCanvas(width, height);
+    const away = hidden || focusInBar || menuShown;
+    const chip = (key, label, icon, onPress, extra) => SP_JSX.jsx(DFL.Focusable, { className: "gh-top-chip", focusClassName: "gh-top-focus", noFocusRing: true, onActivate: onPress, onClick: onPress, onOKActionDescription: label, children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [icon, extra ?? SP_JSX.jsx("span", { children: label })] }) }, key);
+    const kind = weather ? weatherKind(weather.code, weather.day) : null;
+    return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), doc &&
+                SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gh-topbar-host", style: { position: 'fixed', top: 0, left: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top left', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z, pointerEvents: 'none', opacity: away ? 0 : 1, transition: 'opacity 200ms' }, children: [
+                        SP_JSX.jsx("style", { children: TOPBAR_CSS }),
+                        SP_JSX.jsx(DFL.Focusable, { className: "gh-topbar", "flow-children": "row", ref: barRef, onButtonDown: onDown, children: [
+                                chip('search', 'Search', SP_JSX.jsx(SearchIcon, {}), () => { try { DFL.Navigation.Navigate('/search'); } catch (error) { console.warn(`${LOG_PREFIX} Home: search`, error); } }),
+                                chip('apps', 'Apps', SP_JSX.jsx(AppsIcon, {}), () => { try { DFL.Navigation.Navigate(APPS_ROUTE); } catch (error) { console.warn(`${LOG_PREFIX} Home: Apps`, error); } }),
+                                weather && chip('weather', `${weather.temp}\u00b0`, SP_JSX.jsx(WeatherIcon, { kind: kind.kind }), () => showWeatherCard(weather), SP_JSX.jsx("span", { className: "gh-top-temp", children: `${weather.temp}\u00b0` })),
+                            ] }),
+                    ] }), doc.body)] });
+}
 function SpotlightHome() {
     // The selected recents item: 0..games.length, where games.length is the Library card (the hero then stays on the
     // last game). Left/Right on the game cards and L1/R1 (from the cards or the action row) change it.
@@ -19445,7 +19571,15 @@ function SpotlightHome() {
     const [restore] = SP_REACT.useState(takeRestore);
     // Home is clean: the feed's tabs that are on (What's new, Friends, Recommended; settings feedTabs) are there (Down
     // reaches them) but stay out of sight until focus is in them. With none on Home has no feed.
-    const { homeStatusBar, gameLogo, homeRowStyle, playButtonStyle, homeDescription, homeGrayUninstalled, heroFit, feedTabs } = useSettings();
+    const { homeStatusBar, gameLogo, homeRowStyle, playButtonStyle, homeDescription, homeGrayUninstalled, heroFit, feedTabs, homeTopBar } = useSettings();
+    const topBarRef = SP_REACT.useRef(null);
+    const focusTopBar = () => {
+        const first = topBarRef.current?.querySelector?.('.gh-top-chip') ?? null;
+        if (!first)
+            return false;
+        focusElement(first, 'the top bar');
+        return true;
+    };
     const feedShown = SP_REACT.useMemo(() => shownTabs(feedTabs), [feedTabs]);
     const hasFeed = feedShown.length > 0;
     const [resolved, setResolved] = SP_REACT.useState(restore === null);
@@ -19621,9 +19755,11 @@ function SpotlightHome() {
                     focusElement(actionButtons()[0], 'the Play pill');
                     return;
                 }
-                if (button === 9) { // Up: the games are the top row; nothing above
+                if (button === 9) { // Up: the top bar (Search, Apps, weather) above the games
                     evt.preventDefault?.();
                     evt.stopPropagation?.();
+                    if (homeTopBar !== false)
+                        focusTopBar();
                     return;
                 }
             }
@@ -19747,6 +19883,11 @@ function SpotlightHome() {
                     evt.preventDefault?.();
                     evt.stopPropagation?.();
                     focusGames();
+                    return;
+                }
+                if (Number(evt?.detail?.button) === 9 && homeTopBar !== false && focusTopBar()) { // Up: the top bar
+                    evt.preventDefault?.();
+                    evt.stopPropagation?.();
                     return;
                 }
                 if (selectionForButton(focusIndex, Number(evt?.detail?.button), data.games.length) !== null)
@@ -19944,7 +20085,17 @@ function SpotlightHome() {
             return undefined;
         return keepSteamFocus(rootRef.current, RETURN_TIMINGS.hold);
     }, [contentUp, restore]);
-    return (SP_JSX.jsxs("div", { ref: rootRef, className: `gh-root${back ? ' gh-back' : ''}${heroFit === 'fit' ? ' gh-fit' : ''}${homeRowStyle === 'ps5' ? ' gh-ps5' : ''}${playButtonStyle !== 'colored' ? ' gh-play-glass' : ''}`, onPointerDown: onRootPointerDown, onPointerUp: onRootPointerUp, onPointerCancel: onRootPointerCancel, onWheel: onRootWheel, style: { '--glance-accent': accent, '--glance-accent-text': legibleAccent(accent), '--gh-dim': sheetUp ? DIM_SHEET : DIM_REST, '--gh-side': `${side}px`, '--gh-row': `${rowInset(side, tv)}px`, '--gh-pill': `${pillInset(tv)}px`, '--gh-bottom': `${legend}px`, '--gh-shift': `${stack.shift}px`, '--gh-raise': `${FEED_SHEET.raise + raiseDelta}px`, ...giveWayVars(give) }, children: [SP_JSX.jsx("style", { children: css }), enterOff && SP_JSX.jsx("style", { children: enterOff }), SP_JSX.jsx(HeroBackground, { appId: resolved ? shownGame?.appId ?? null : null, detailsVersion: data.detailsVersion, neighbours: heroNeighbours }), SP_JSX.jsx("div", { className: "gh-hero-open" }), SP_JSX.jsx("div", { className: "gh-scrim gh-scrim-dim" }), SP_JSX.jsx("div", { className: "gh-scrim gh-scrim-page" }), SP_JSX.jsxs("div", { className: "gh-canvas", style: canvasStyle(canvas, logicalHeight, Boolean(size)), children: [homeStatusBar && contentUp && SP_JSX.jsx(GameStatusBar, { hidden: sheetUp }), SP_JSX.jsx("div", { className: "gh-open-shell", "data-i": "0" }), SP_JSX.jsx("div", { className: "gh-open-shell", "data-i": "1" }), !onLibrary && uniInstalled === true && SP_JSX.jsx("div", { className: "gh-open-circle", children: SP_JSX.jsx(FaTrash, {}) }), SP_JSX.jsx("div", { className: "gh-safe", children: SP_JSX.jsxs("div", { className: `gh-page${sheetUp ? ' gh-page-up' : ''}`, children: [contentUp && game && hasFeed ? (SP_JSX.jsx("div", { className: "gh-sheet-toggle", role: "button", "aria-label": sheetUp ? 'Back to the games' : 'Show the feed', onClick: () => (sheetUp ? focusGames() : raiseSheet()), children: SP_JSX.jsx("svg", { viewBox: "0 0 28 12", "aria-hidden": "true", children: SP_JSX.jsx("path", { d: "M2 2 L14 10 L26 2" }) }) })) : null, !contentUp ? null : game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs("section", { className: "gh-title-block", ref: actionsRef, onFocus: onActionsFocus, onBlur: onActionsBlur, children: [onLibrary ? (SP_JSX.jsx(TitleBlock, { eyebrow: eyebrowText(null, true), title: tr('viewLibrary'), chips: data.libraryChips })) : (SP_JSX.jsx(TitleBlock, { eyebrow: collectionEyebrow(data.rowCollection, eyebrowText(data.lastPlayedLabel, false, data.focusedIsNew, data.rowCollection !== null)), title: game.name, chips: data.chips, appId: game.appId, logo: gameLogo, version: data.detailsVersion, resolve: true })), homeRowStyle === 'ps5' && homeDescription !== 'off' && !onLibrary && data.shownDescription ? SP_JSX.jsx("p", { className: `gh-ps5-desc${homeDescription === 'glass' ? ' gh-ps5-desc-glass' : ''}`, children: SP_JSX.jsx("span", { className: "gh-ps5-desc-text", children: data.shownDescription }) }, game.appId) : null, SP_JSX.jsx(ActionRow, { game: onLibrary ? null : game, running: data.focusedRunning, download: data.download, status: data.pillStatus, preferred: !restoring && focusedOnce, buttons: actionRowButtons, cloud: onLibrary ? null : cloud, onBack: focusGames, unifideck: !onLibrary && typeof uniInstalled === 'boolean' ? { installed: uniInstalled } : null })] }), !onLibrary && data.source && (SP_JSX.jsx(HomePills, { appId: game.appId, source: data.source, family: family, count: copies.count, versions: versions, onFocus: onActionsFocus, onBack: focusGames, buttons: actionRowButtons })), SP_JSX.jsx(RecentsRow, { games: data.games, selected: focusIndex, geometry: rowGeometry, nav: recentsNav, rowStyle: homeRowStyle, grayUninstalled: homeGrayUninstalled, viewport: rowViewport, expand: !cycle.narrow, snap: cycle.holding }), hasFeed && SP_JSX.jsx(FeedSheet, { data: data, tabs: feedShown, raised: sheetUp, viewport: canvas.logicalWidth - feedViewportInset(side, tv), space: feedSpace(logicalHeight, legend, raiseDelta), onZone: setZone, onBackToGames: focusGames, scale: canvasScale, restore: restore, onRestored: () => setRestoring(false) })] })) : showEmptyMessage(data.games.length, data.recentsSettled) ? (
+    return (SP_JSX.jsxs("div", { ref: rootRef, className: `gh-root${back ? ' gh-back' : ''}${heroFit === 'fit' ? ' gh-fit' : ''}${homeRowStyle === 'ps5' ? ' gh-ps5' : ''}${playButtonStyle !== 'colored' ? ' gh-play-glass' : ''}`, onPointerDown: onRootPointerDown, onPointerUp: onRootPointerUp, onPointerCancel: onRootPointerCancel, onWheel: onRootWheel, style: { '--glance-accent': accent, '--glance-accent-text': legibleAccent(accent), '--gh-dim': sheetUp ? DIM_SHEET : DIM_REST, '--gh-side': `${side}px`, '--gh-row': `${rowInset(side, tv)}px`, '--gh-pill': `${pillInset(tv)}px`, '--gh-bottom': `${legend}px`, '--gh-shift': `${stack.shift}px`, '--gh-raise': `${FEED_SHEET.raise + raiseDelta}px`, ...giveWayVars(give) }, children: [SP_JSX.jsx("style", { children: css }), enterOff && SP_JSX.jsx("style", { children: enterOff }), SP_JSX.jsx(HeroBackground, { appId: resolved ? shownGame?.appId ?? null : null, detailsVersion: data.detailsVersion, neighbours: heroNeighbours }), SP_JSX.jsx("div", { className: "gh-hero-open" }), SP_JSX.jsx("div", { className: "gh-scrim gh-scrim-dim" }), SP_JSX.jsx("div", { className: "gh-scrim gh-scrim-page" }), SP_JSX.jsxs("div", { className: "gh-canvas", style: canvasStyle(canvas, logicalHeight, Boolean(size)), children: [homeStatusBar && contentUp && SP_JSX.jsx(GameStatusBar, { hidden: sheetUp }), homeTopBar !== false && contentUp && SP_JSX.jsx(HomeTopBar, { hidden: sheetUp, barRef: topBarRef, onDown: (evt) => {
+                                const button = Number(evt?.detail?.button);
+                                if (button !== 10)
+                                    return;
+                                evt.preventDefault?.();
+                                evt.stopPropagation?.();
+                                if (homeRowStyle === 'ps5')
+                                    focusGames();
+                                else
+                                    focusElement(actionButtons()[0], 'the Play pill');
+                            } }), SP_JSX.jsx("div", { className: "gh-open-shell", "data-i": "0" }), SP_JSX.jsx("div", { className: "gh-open-shell", "data-i": "1" }), !onLibrary && uniInstalled === true && SP_JSX.jsx("div", { className: "gh-open-circle", children: SP_JSX.jsx(FaTrash, {}) }), SP_JSX.jsx("div", { className: "gh-safe", children: SP_JSX.jsxs("div", { className: `gh-page${sheetUp ? ' gh-page-up' : ''}`, children: [contentUp && game && hasFeed ? (SP_JSX.jsx("div", { className: "gh-sheet-toggle", role: "button", "aria-label": sheetUp ? 'Back to the games' : 'Show the feed', onClick: () => (sheetUp ? focusGames() : raiseSheet()), children: SP_JSX.jsx("svg", { viewBox: "0 0 28 12", "aria-hidden": "true", children: SP_JSX.jsx("path", { d: "M2 2 L14 10 L26 2" }) }) })) : null, !contentUp ? null : game ? (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs("section", { className: "gh-title-block", ref: actionsRef, onFocus: onActionsFocus, onBlur: onActionsBlur, children: [onLibrary ? (SP_JSX.jsx(TitleBlock, { eyebrow: eyebrowText(null, true), title: tr('viewLibrary'), chips: data.libraryChips })) : (SP_JSX.jsx(TitleBlock, { eyebrow: collectionEyebrow(data.rowCollection, eyebrowText(data.lastPlayedLabel, false, data.focusedIsNew, data.rowCollection !== null)), title: game.name, chips: data.chips, appId: game.appId, logo: gameLogo, version: data.detailsVersion, resolve: true })), homeRowStyle === 'ps5' && homeDescription !== 'off' && !onLibrary && data.shownDescription ? SP_JSX.jsx("p", { className: `gh-ps5-desc${homeDescription === 'glass' ? ' gh-ps5-desc-glass' : ''}`, children: SP_JSX.jsx("span", { className: "gh-ps5-desc-text", children: data.shownDescription }) }, game.appId) : null, SP_JSX.jsx(ActionRow, { game: onLibrary ? null : game, running: data.focusedRunning, download: data.download, status: data.pillStatus, preferred: !restoring && focusedOnce, buttons: actionRowButtons, cloud: onLibrary ? null : cloud, onBack: focusGames, unifideck: !onLibrary && typeof uniInstalled === 'boolean' ? { installed: uniInstalled } : null })] }), !onLibrary && data.source && (SP_JSX.jsx(HomePills, { appId: game.appId, source: data.source, family: family, count: copies.count, versions: versions, onFocus: onActionsFocus, onBack: focusGames, buttons: actionRowButtons })), SP_JSX.jsx(RecentsRow, { games: data.games, selected: focusIndex, geometry: rowGeometry, nav: recentsNav, rowStyle: homeRowStyle, grayUninstalled: homeGrayUninstalled, viewport: rowViewport, expand: !cycle.narrow, snap: cycle.holding }), hasFeed && SP_JSX.jsx(FeedSheet, { data: data, tabs: feedShown, raised: sheetUp, viewport: canvas.logicalWidth - feedViewportInset(side, tv), space: feedSpace(logicalHeight, legend, raiseDelta), onZone: setZone, onBackToGames: focusGames, scale: canvasScale, restore: restore, onRestored: () => setRestoring(false) })] })) : showEmptyMessage(data.games.length, data.recentsSettled) ? (
                                 // No recents once the boot-time retries are over: the Library action, so Home is never
                                 // a dead end. During the retries only the plain hero shows.
                                 SP_JSX.jsx("div", { className: "gh-empty", children: SP_JSX.jsx(LibraryActionRow, { preferred: true }) })) : null] }) })] }), game && !cycle.holding && SP_JSX.jsxs("div", { className: "gh-normal-cards", children: [SP_JSX.jsx(InfoCardPanel, { prefix: "gh-normal", stats: homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn).filter((s) => s.key !== 'hltb'), description: data.description }), SP_JSX.jsx(HltbCard, { prefix: "gh-normal", result: data.hltb, playedMinutes: data.playedMinutes, locale: data.locale, restyle: true })] }), game && !cycle.holding && SP_JSX.jsx(CleanInfoPanel, { className: "gh-clean-info", prefix: "gh-clean", stats: homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn) }), SP_JSX.jsx("div", { className: "gh-open-ring", "data-i": "0" }), SP_JSX.jsx("div", { className: "gh-open-ring", "data-i": "1" }), game && !cycle.holding && SP_JSX.jsx(OpenExtras, { description: data.description, hltb: data.hltb, playedMinutes: data.playedMinutes, locale: data.locale, source: data.source, family: family, familyMultiple: copies.count > 1, sourceMultiple: versions.length > 1, playedMissing: !data.chips.some((c) => c.key === 'played'), size: sizeColumn })] }));

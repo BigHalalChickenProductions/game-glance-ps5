@@ -10,7 +10,7 @@ from shatteredhome.home_errors import FILE_NAME, append_log, start_entry
 from shatteredhome.kv import KvStore
 from shatteredhome.lutris import LutrisLibrary, lutris_db_paths
 from shatteredhome.migrate import OLD_PLUGIN_DIRS, carry_over, old_data_path
-from shatteredhome import webapps
+from shatteredhome import weather, webapps
 from shatteredhome.store_lookup import RegistryCache, key_for_appid, store_for_appid
 
 DATA_PATH = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "data.json")
@@ -109,6 +109,14 @@ class Plugin:
 
     async def webapp_icon(self, url: str):
         return await asyncio.to_thread(webapps.site_icon, webapps.normalize_url(url))
+
+    async def home_weather(self):
+        # Home's top bar: the weather where the Deck is (Open-Meteo), or None offline before any answer.
+        try:
+            return await asyncio.to_thread(weather.weather)
+        except Exception:
+            decky.logger.exception("[shattered-home] weather failed")
+            return None
 
     async def get_version(self):
         # The installed version, from package.json at install time (Decky's environment); the updater compares it.
