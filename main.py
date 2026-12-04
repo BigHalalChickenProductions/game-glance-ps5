@@ -10,6 +10,7 @@ from shatteredhome.home_errors import FILE_NAME, append_log, start_entry
 from shatteredhome.kv import KvStore
 from shatteredhome.lutris import LutrisLibrary, lutris_db_paths
 from shatteredhome.migrate import OLD_PLUGIN_DIRS, carry_over, old_data_path
+from shatteredhome import webapps
 from shatteredhome.store_lookup import RegistryCache, key_for_appid, store_for_appid
 
 DATA_PATH = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "data.json")
@@ -84,12 +85,33 @@ class Plugin:
         except Exception:
             decky.logger.exception("[shattered-home] log_home_error failed")
 
+    async def webapps_status(self):
+        # Web apps open in Google Chrome (Flatpak): installed or not, for the Add web app screen.
+        installed = await asyncio.to_thread(webapps.chrome_installed)
+        return {"chrome": installed}
+
+    async def webapp_shortcut(self, url: str, tv: bool):
+        # The Steam shortcut for one web app: Chrome made able to see controllers, then the launch line.
+        url = webapps.normalize_url(url)
+        if not webapps.is_web_url(url):
+            return {"error": "That doesn't look like a web address."}
+        if not await asyncio.to_thread(webapps.chrome_installed):
+            return {"error": "Google Chrome isn't installed. Install it from the Discover store in Desktop Mode."}
+        await asyncio.to_thread(webapps.prepare_chrome)
+        return {"url": url, **webapps.launch(url, bool(tv), decky.DECKY_USER_HOME)}
+
+    async def webapp_icon(self, url: str):
+        return await asyncio.to_thread(webapps.site_icon, webapps.normalize_url(url))
+
     async def get_version(self):
         # The installed version, from package.json at install time (Decky's environment); the updater compares it.
         return decky.DECKY_PLUGIN_VERSION
 
     async def _main(self):
         decky.logger.info("[shattered-home] backend started")
+        # Web apps: keeps the controller script in every page of the web-app Chrome while one is open.
+        self._injector = webapps.Injector(lambda m: decky.logger.info(f"[shattered-home] {m}"))
+        self._injector_task = asyncio.get_event_loop().create_task(self._injector.run())
         # Our own log records each start-up and where it is, so a report can show the location without an error.
         try:
             now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
@@ -99,4 +121,10 @@ class Plugin:
             decky.logger.exception("[shattered-home] start-up log entry failed")
 
     async def _unload(self):
+        injector = getattr(self, "_injector", None)
+        if injector:
+            injector.stop()
+        task = getattr(self, "_injector_task", None)
+        if task:
+            task.cancel()
         decky.logger.info("[shattered-home] backend stopped")

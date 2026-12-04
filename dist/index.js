@@ -20636,9 +20636,190 @@ const APPS_CSS = `
 .sh-app.sh-app-focus .sh-app-label { opacity: 1; }
 .sh-apps-empty { margin-top: 12vh; text-align: center; font-size: 18px; opacity: .8; }
 `;
+// ---- Web apps: a website as an app (Chrome in kiosk mode, controller navigation injected by the backend) ----
+const webappsStatus = callable('webapps_status');
+const webappShortcut = callable('webapp_shortcut');
+const webappIcon = callable('webapp_icon');
+const WEB_APP_PRESETS = [
+    { name: 'YouTube', url: 'https://www.youtube.com/tv', tv: true, color: '#ff0033' },
+    { name: 'Netflix', url: 'https://www.netflix.com', color: '#e50914' },
+    { name: 'Disney+', url: 'https://www.disneyplus.com', color: '#0b3d91' },
+    { name: 'Prime Video', url: 'https://www.primevideo.com', color: '#00a8e1' },
+    { name: 'Max', url: 'https://play.max.com', color: '#002be7' },
+    { name: 'Hulu', url: 'https://www.hulu.com', color: '#1ce783' },
+    { name: 'Crunchyroll', url: 'https://www.crunchyroll.com', color: '#f47521' },
+    { name: 'Twitch', url: 'https://www.twitch.tv', color: '#9146ff' },
+    { name: 'Plex', url: 'https://app.plex.tv', color: '#e5a00d' },
+    { name: 'Spotify', url: 'https://open.spotify.com', color: '#1db954' },
+    { name: 'YouTube Music', url: 'https://music.youtube.com', color: '#ff0033' },
+    { name: 'SoundCloud', url: 'https://soundcloud.com', color: '#ff5500' },
+];
+const appsListeners = new Set();
+const appsChanged = () => appsListeners.forEach((f) => f());
+function useAppsRefresh() {
+    const [, setTick] = SP_REACT.useState(0);
+    SP_REACT.useEffect(() => {
+        const f = () => setTick((t) => t + 1);
+        appsListeners.add(f);
+        return () => { appsListeners.delete(f); };
+    }, []);
+}
+/** A colour for a site the user typed: steady per host, from a few deep tones. */
+function siteColor(url) {
+    const tones = ['#2b59c3', '#c3302b', '#2b9c6b', '#8a3ac3', '#c3772b', '#2b8cc3', '#c32b84'];
+    let h = 0;
+    for (const ch of String(url))
+        h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return tones[h % tones.length];
+}
+const loadWebAppImage = (src) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+});
+/** The app's art: the site's icon on its colour with its name, square (tile) and wide (Steam's header). Base64 PNGs. */
+async function webAppArt(app, iconB64) {
+    const icon = iconB64 ? await loadWebAppImage(`data:image/png;base64,${iconB64}`) : null;
+    const draw = (w, h) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const g = c.getContext('2d');
+        const bg = g.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, app.color);
+        bg.addColorStop(1, '#0b0f17');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, w, h);
+        const size = Math.round(Math.min(w, h) * 0.34);
+        const cy = Math.round(h * 0.44);
+        if (icon) {
+            g.fillStyle = 'rgba(255,255,255,0.95)';
+            const pad = Math.round(size * 0.16);
+            const x = Math.round(w / 2 - size / 2 - pad), y = Math.round(cy - size / 2 - pad), s2 = size + pad * 2, r = Math.round(s2 * 0.22);
+            g.beginPath();
+            g.moveTo(x + r, y);
+            g.arcTo(x + s2, y, x + s2, y + s2, r);
+            g.arcTo(x + s2, y + s2, x, y + s2, r);
+            g.arcTo(x, y + s2, x, y, r);
+            g.arcTo(x, y, x + s2, y, r);
+            g.fill();
+            g.drawImage(icon, Math.round(w / 2 - size / 2), Math.round(cy - size / 2), size, size);
+        }
+        g.fillStyle = '#ffffff';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = `700 ${Math.round(Math.min(w, h) * (icon ? 0.085 : 0.14))}px system-ui, sans-serif`;
+        g.fillText(app.name, w / 2, icon ? Math.round(h * 0.8) : h / 2, w * 0.9);
+        return c.toDataURL('image/png').split(',')[1];
+    };
+    return { square: draw(600, 600), wide: draw(920, 430) };
+}
+const waitFor = async (read, ms = 6000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+        const v = read();
+        if (v || Date.now() > end)
+            return v;
+        await new Promise((r) => setTimeout(r, 200));
+    }
+};
+/** Adds the web app to Steam (a shortcut with its art) and to the Apps collection (made, named "Apps", when there is none). */
+async function createWebApp(app, collectionId) {
+    const prepared = await webappShortcut(app.url, !!app.tv);
+    if (!prepared || prepared.error)
+        throw new Error(prepared?.error ?? 'Could not prepare Chrome.');
+    const api = globalThis.SteamClient?.Apps;
+    if (typeof api?.AddShortcut !== 'function')
+        throw new Error("This Steam can't add shortcuts.");
+    const appId = await api.AddShortcut(app.name, prepared.exe, prepared.start_dir, prepared.options);
+    if (!Number.isInteger(appId) || appId <= 0)
+        throw new Error('Steam did not add the shortcut.');
+    for (const [fn, value] of [['SetShortcutName', app.name], ['SetShortcutExe', prepared.exe], ['SetShortcutStartDir', prepared.start_dir], ['SetShortcutLaunchOptions', prepared.options]]) {
+        try {
+            api[fn]?.(appId, value);
+        }
+        catch {
+            // older Steam: AddShortcut already took it
+        }
+    }
+    try {
+        const art = await webAppArt(app, await webappIcon(app.url).catch(() => null));
+        await api.SetCustomArtworkForApp?.(appId, art.square, 'png', 0); // capsule: the Apps tile
+        await api.SetCustomArtworkForApp?.(appId, art.wide, 'png', 3); // header: Steam's own lists
+    }
+    catch (error) {
+        console.warn(`${LOG_PREFIX} web app art`, error);
+    }
+    const store = globalThis.collectionStore;
+    const overview = await waitFor(() => globalThis.appStore?.GetAppOverviewByAppID?.(appId));
+    if (overview && store) {
+        try {
+            const existing = collectionId ? store.GetCollection?.(collectionId) : null;
+            if (existing?.AsDragDropCollection)
+                existing.AsDragDropCollection().AddApps([overview]);
+            else if (typeof store.NewUnsavedCollection === 'function') {
+                const made = store.NewUnsavedCollection('Apps', undefined, [overview]);
+                await made.Save();
+                if (made.id)
+                    await settings.setAppsCollection(made.id);
+            }
+        }
+        catch (error) {
+            console.warn(`${LOG_PREFIX} web app: could not add it to the collection`, error);
+        }
+    }
+    appsChanged();
+    return appId;
+}
+function AddWebAppModal({ closeModal, collectionId }) {
+    const [chrome, setChrome] = SP_REACT.useState(null);
+    const [name, setName] = SP_REACT.useState('');
+    const [url, setUrl] = SP_REACT.useState('');
+    const [busy, setBusy] = SP_REACT.useState('');
+    const [error, setError] = SP_REACT.useState('');
+    SP_REACT.useEffect(() => {
+        webappsStatus().then((s) => setChrome(!!s?.chrome), () => setChrome(false));
+    }, []);
+    const add = async (app) => {
+        setError('');
+        setBusy(`Adding ${app.name}\u2026`);
+        try {
+            await createWebApp(app, collectionId);
+            closeModal?.();
+        }
+        catch (e) {
+            setError(String(e?.message ?? e));
+            setBusy('');
+        }
+    };
+    const custom = () => {
+        const u = url.trim();
+        const n = name.trim() || u.replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
+        if (!u)
+            return setError('Type the website address first.');
+        add({ name: n, url: u, color: siteColor(u) });
+    };
+    const off = chrome !== true || busy !== '';
+    return SP_JSX.jsx(DFL.ModalRoot, { closeModal: closeModal, children: SP_JSX.jsxs("div", { style: { display: 'flex', flexDirection: 'column', gap: 12 }, children: [
+                SP_JSX.jsx("div", { style: { fontSize: 22, fontWeight: 700 }, children: "Add a web app" }),
+                SP_JSX.jsx("div", { style: { fontSize: 13, opacity: 0.75 }, children: chrome === null ? 'Checking for Google Chrome\u2026' : chrome ? 'Opens full screen in Google Chrome. Use the D-pad to move, A to select and B to go back; press START in the app for the other buttons.' : "Google Chrome isn't installed. In Desktop Mode, open the Discover store, install Google Chrome, then come back here." }),
+                busy && SP_JSX.jsx("div", { style: { fontSize: 14 }, children: busy }),
+                error && SP_JSX.jsx("div", { style: { fontSize: 14, color: '#ff8080' }, children: error }),
+                SP_JSX.jsx(DFL.Focusable, { "flow-children": "row", style: { display: 'flex', flexWrap: 'wrap', gap: 8 }, children: WEB_APP_PRESETS.map((app) => SP_JSX.jsx(DFL.DialogButton, { disabled: off, style: { width: 'auto', minWidth: 0, padding: '8px 14px' }, onClick: () => add(app), children: app.name }, app.name)) }),
+                SP_JSX.jsx("div", { style: { fontSize: 15, fontWeight: 700, marginTop: 6 }, children: "Any website" }),
+                SP_JSX.jsx(DFL.TextField, { label: "Name", value: name, disabled: off, onChange: (e) => setName(e.target.value) }),
+                SP_JSX.jsx(DFL.TextField, { label: "Website address", value: url, disabled: off, onChange: (e) => setUrl(e.target.value) }),
+                SP_JSX.jsx(DFL.DialogButton, { disabled: off, onClick: custom, children: "Add this website" }),
+            ] }) });
+}
+function openAddWebApp(collectionId) {
+    DFL.showModal(SP_JSX.jsx(AddWebAppModal, { collectionId }));
+}
 /** The Apps page: the chosen Steam collection as a grid of square tiles. A opens an app, X its details page. */
 function AppsPage() {
     const { appsCollection } = useSettings();
+    useAppsRefresh();
     const collections = steamHomeCollections();
     const chosen = collections.find((c) => c.id === appsCollection) ?? null;
     const apps = SP_REACT.useMemo(() => (chosen ? collectionApps(chosen.id) : []), [chosen?.id, chosen?.count]);
@@ -20649,10 +20830,13 @@ function AppsPage() {
             SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
                     SP_JSX.jsxs("div", { className: "sh-apps-head", children: [
                             SP_JSX.jsx("div", { className: "sh-apps-title", children: "Apps" }),
+                            SP_JSX.jsxs(DFL.Focusable, { "flow-children": "row", style: { display: 'flex', gap: 12 }, children: [
+                            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, onActivate: () => openAddWebApp(chosen?.id ?? null), onClick: () => openAddWebApp(chosen?.id ?? null), onOKActionDescription: 'Add web app', children: "+ Add web app" }),
                             SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onActivate: (e) => chooseAppsCollection(e?.currentTarget ?? e?.target, appsCollection), onClick: (e) => chooseAppsCollection(e.currentTarget, appsCollection), onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? `Collection: ${chosen.name}` : 'Choose a collection'] }) }),
                         ] }),
+                        ] }),
                     rows.length === 0
-                        ? SP_JSX.jsx("div", { className: "sh-apps-empty", children: chosen ? 'This collection is empty.' : 'Pick one of your Steam collections and its apps show here as a grid. Make a collection in your Library (for example \u201cApps\u201d) and add your apps to it.' })
+                        ? SP_JSX.jsx("div", { className: "sh-apps-empty", children: chosen ? 'This collection is empty. Add a web app, or add apps to the collection in your Library.' : 'Pick one of your Steam collections and its apps show here as a grid, or press \u201cAdd web app\u201d to make a website into an app (an \u201cApps\u201d collection is made for it).' })
                         : SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-grid", "flow-children": "column", children: rows.map((row, r) => SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-row", "flow-children": "row", navEntryPreferPosition: NAV_MAINTAIN_X, children: row.map((app, i) => SP_JSX.jsx(AppTile, { app: app, first: r === 0 && i === 0 }, app.appId)) }, r)) }),
                 ] }),
         ] });
