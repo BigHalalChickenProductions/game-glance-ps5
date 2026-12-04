@@ -923,7 +923,7 @@ function avatarView(self, enabled) {
     const hash = self?.avatarHash;
     if (!enabled || !dot || !hash || !/^[0-9a-f]{40}$/.test(hash) || /^0+$/.test(hash))
         return null;
-    return { url: `https://avatars.steamstatic.com/${hash}_medium.jpg`, ring: PERSONA_DOT_COLOURS[dot] };
+    return { url: `https://avatars.steamstatic.com/${hash}_medium.jpg`, ring: '#ffffff' }; // a white ring, as the rest of the bar
 }
 /** The dot for a persona, null when unknown (the dot is then left out). In a game counts as online, as on the Friends tab. */
 function personaDot(self) {
@@ -4441,7 +4441,7 @@ function SettingsPanel() {
         grayUninstalled: (SP_JSX.jsx(DFL.ToggleField, { label: "Gray out uninstalled games", description: "Shows uninstalled Steam games in gray until selected. Turn off to keep their artwork in color.", checked: homeGrayUninstalled, onChange: (value) => settings.setHomeGrayUninstalled(value) })),
         wishlistDeals: (SP_JSX.jsx(DFL.ToggleField, { label: "Show wishlist deals", description: "Sends your Steam ID to Steam's public store to find games on sale from your wishlist. Off by default.", checked: wishlistDeals, onChange: (value) => settings.setWishlistDeals(value) })),
         topBar: (SP_JSX.jsx(DFL.ToggleField, { label: "Search, Apps and weather", description: "A pill at the top-left of Home: Steam's search, your Apps page and the weather where you are. Press Up from the games to reach it.", checked: homeTopBar !== false, onChange: (value) => settings.setHomeTopBar(value) })),
-        statusBar: (SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right. Moving up to Steam's own top bar hides it.", checked: homeStatusBar, onChange: (value) => settings.setHomeStatusBar(value) })),
+        statusBar: (SP_JSX.jsx(DFL.ToggleField, { label: "Status bar", description: "Clock, battery and connection at the top-right, on every page of Steam in place of its own. Moving up to Steam's own top bar hides it.", checked: homeStatusBar, onChange: (value) => settings.setHomeStatusBar(value) })),
         statusAvatar: (SP_JSX.jsx(DFL.ToggleField, { label: "Profile picture in the status bar", description: "Shows your avatar, round and ringed in your online colour, instead of the dot.", checked: statusAvatar, onChange: (value) => settings.setStatusAvatar(value) })),
         news: (SP_JSX.jsx(DFL.ToggleField, { label: "What's new", description: "News and events from your games, and recently updated games.", checked: feedTabs.news, onChange: (value) => settings.setFeedTab('news', value) })),
         friends: (SP_JSX.jsx(DFL.ToggleField, { label: "Friends", description: "What your friends are playing, and what is trending among them.", checked: feedTabs.friends, onChange: (value) => settings.setFeedTab('friends', value) })),
@@ -7866,7 +7866,9 @@ function statusCss() {
         // One status bar at a time (components/GameStatusBar portals each host to the body): while Home's is up, the page's,
         // mounted later, stays invisible and takes over in place when Home's goes (two stacked drew their white text twice,
         // brighter, as the open transition's copy faded over them).
-        rule('.gg-status-host ~ .gg-status-host', 'visibility: hidden'),
+        rule('.gg-status-host:not(.gg-status-global) ~ .gg-status-host:not(.gg-status-global)', 'visibility: hidden'),
+        // The everywhere bar (SteamWideBars) steps aside where Home or a game page draws its own.
+        rule(':root:has(.gg-status-host:not(.gg-status-global)) .gg-status-global', 'visibility: hidden'),
     ].join('\n');
 }
 /**
@@ -13174,7 +13176,7 @@ const STATUS_Z = 5000;
  * the page; the plugin's own `document` is a different window), so the page's transforms and scrolling never move it.
  * `hidden` fades only our bar (Steam's stays covered), for when the page itself runs up under the bar (Home's feed sheet).
  */
-function GameStatusBar({ hidden = false }) {
+function GameStatusBar({ hidden = false, global = false }) {
     const [doc, setDoc] = SP_REACT.useState(null);
     // A callback ref: the window is known the moment the marker is in the page, with no extra effect pass.
     const marker = SP_REACT.useCallback((el) => {
@@ -13189,7 +13191,7 @@ function GameStatusBar({ hidden = false }) {
     const away = focusInBar || menuShown;
     const canvas = homeCanvas(width, height);
     return (SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), doc &&
-                SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gg-status-host", style: { position: 'fixed', top: 0, right: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top right', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z, pointerEvents: 'none', opacity: hidden ? 0 : 1, transition: 'opacity 200ms' }, children: [SP_JSX.jsx("style", { children: statusCss() }), SP_JSX.jsx(StatusBar, { away: away, scale: canvas.scale })] }), doc.body)] }));
+                SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: `gg-status-host${global ? ' gg-status-global' : ''}`, style: { position: 'fixed', top: 0, right: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top right', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z, pointerEvents: 'none', opacity: hidden ? 0 : 1, transition: 'opacity 200ms' }, children: [SP_JSX.jsx("style", { children: statusCss() }), SP_JSX.jsx(StatusBar, { away: away, scale: canvas.scale })] }), doc.body)] }));
 }
 
 /**
@@ -21005,6 +21007,60 @@ function remountHomeAfterReload(reloaded, deps = defaultDeps) {
 
 const SCREENSAVER_COMPONENT = 'ShatteredHomeScreensaver';
 const SETTINGS_STYLE_COMPONENT = 'ShatteredHomeSettingsStyle';
+// ---- Status bar and volume slider on every page of Steam (Home and game pages draw their own) ----
+/**
+ * The volume slider away from Home: shown at the top middle for two seconds when the volume changes, dragged with a
+ * finger, not in the controller's way. Steam's own pop-up is hidden while no game runs (with one running, Steam shows its
+ * pop-up over the game, where this page is not on screen).
+ */
+function VolumeFlash() {
+    const { volume, set } = useSteamVolume(true);
+    const [flash, setFlash] = SP_REACT.useState(false);
+    const [dragging, setDragging] = SP_REACT.useState(false);
+    const [doc, setDoc] = SP_REACT.useState(null);
+    const marker = SP_REACT.useCallback((el) => { if (el) setDoc(el.ownerDocument); }, []);
+    const popin = useVolumePopinClass(doc);
+    const [gameUp, setGameUp] = SP_REACT.useState(steamGameRunning());
+    SP_REACT.useEffect(() => {
+        const timer = setInterval(() => setGameUp(steamGameRunning()), 2000);
+        return () => clearInterval(timer);
+    }, []);
+    const last = SP_REACT.useRef(volume);
+    SP_REACT.useEffect(() => {
+        if (last.current !== null && volume !== null && volume !== last.current && !gameUp) {
+            setFlash(true);
+            const timer = setTimeout(() => setFlash(false), 2000);
+            last.current = volume;
+            return () => clearTimeout(timer);
+        }
+        last.current = volume;
+    }, [volume]);
+    const win = doc?.defaultView ?? null;
+    const { width, height } = useViewport(win);
+    const canvas = homeCanvas(width, height);
+    const trackRef = SP_REACT.useRef(null);
+    const fromPointer = (e) => {
+        const r = trackRef.current?.getBoundingClientRect();
+        if (r && r.width > 0)
+            set((e.clientX - r.left) / r.width);
+    };
+    const pct = Math.round((volume ?? 0) * 100);
+    const shown = (flash || dragging) && volume !== null;
+    return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), doc &&
+                SP_REACTDOM.createPortal(SP_JSX.jsxs("div", { className: "gh-volume-global-host", style: { position: 'fixed', top: 0, left: 0, width: canvas.logicalWidth, height: 0, transformOrigin: 'top left', transform: `scale(${canvas.scale})`, zIndex: STATUS_Z + 4500, pointerEvents: 'none' }, children: [
+                        SP_JSX.jsx("style", { children: TOPBAR_CSS + (popin && !gameUp ? `\n:root:not(:has(.gh-topbar-host)) .${popin} { visibility: hidden !important; }` : '') + '\n:root:has(.gh-topbar-host) .gh-volume-global-host { display: none; }' }),
+                        volume !== null && SP_JSX.jsx("div", { className: `gh-volume${shown ? '' : ' gh-volume-off'}`, children: SP_JSX.jsxs("div", { className: "gh-volume-in", onPointerDown: (e) => { e.currentTarget.setPointerCapture?.(e.pointerId); setDragging(true); fromPointer(e); }, onPointerMove: (e) => { if (e.buttons) fromPointer(e); }, onPointerUp: () => setDragging(false), onPointerCancel: () => setDragging(false), children: [
+                                    SP_JSX.jsx("span", { className: "gh-volume-icon", children: SP_JSX.jsx(VolumeIcon, { level: volume }) }),
+                                    SP_JSX.jsxs("div", { className: "gh-volume-track", ref: trackRef, children: [SP_JSX.jsx("div", { className: "gh-volume-fill", style: { width: `${pct}%` } }), SP_JSX.jsx("div", { className: "gh-volume-knob", style: { left: `${pct}%` } })] }),
+                                    SP_JSX.jsx("span", { className: "gh-volume-pct", style: { opacity: 1 }, children: pct }),
+                                ] }) }),
+                    ] }), doc.body)] });
+}
+/** The global pieces: the status bar on every page (setting "Status bar") and the volume slider. */
+function SteamWideBars() {
+    const { homeStatusBar } = useSettings();
+    return SP_JSX.jsxs(SP_JSX.Fragment, { children: [homeStatusBar && SP_JSX.jsx(GameStatusBar, { global: true }), SP_JSX.jsx(VolumeFlash, {})] });
+}
 // ---- Shattered Home: Apps (a page in Steam's main menu showing one Steam collection as a square grid) ----
 const APPS_ROUTE = '/shattered-home/apps';
 const APPS_COLUMNS = 6;
@@ -21734,6 +21790,7 @@ var index = definePlugin(() => {
     routerHook.addGlobalComponent(SETTINGS_STYLE_COMPONENT, SteamSettingsStyle);
     routerHook.addRoute(APPS_ROUTE, AppsPage);
     routerHook.addGlobalComponent('ShatteredHomeMenuProbe', MainMenuProbe);
+    routerHook.addGlobalComponent('ShatteredHomeBars', SteamWideBars);
     const stopMainMenu = startMainMenuPatch();
     const stopWebAppUpdate = updateOldWebApps();
     refreshWebAppIds();
@@ -21768,7 +21825,7 @@ var index = definePlugin(() => {
                 ['Settings style remove', () => routerHook.removeGlobalComponent(SETTINGS_STYLE_COMPONENT)],
                 ['web app update stop', () => stopWebAppUpdate()],
                 ['web app keyboard off', () => api$1.removeEventListener?.('webapp_keyboard', openKeyboard)],
-                ['Apps remove', () => { stopMainMenu(); routerHook.removeRoute(APPS_ROUTE); routerHook.removeGlobalComponent('ShatteredHomeMenuProbe'); }],
+                ['Apps remove', () => { stopMainMenu(); routerHook.removeRoute(APPS_ROUTE); routerHook.removeGlobalComponent('ShatteredHomeMenuProbe'); routerHook.removeGlobalComponent('ShatteredHomeBars'); }],
                 ['auto preload stop', stopAutoPreload],
                 ['update checks stop', stopUpdateChecks],
                 ['downloads stop', stopDownloads],
