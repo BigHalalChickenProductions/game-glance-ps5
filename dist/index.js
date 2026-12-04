@@ -21285,7 +21285,8 @@ function useAppArt(appId) {
 }
 function AppTile({ app, first, collectionId, onFocused, big = false }) {
     const art = useAppArt(app.appId);
-    return SP_JSX.jsx(DFL.Focusable, { className: `sh-app${big ? ' sh-app-big' : ''}`, focusClassName: "sh-app-focus", noFocusRing: true, preferredFocus: first, style: { '--sh-glow': art?.colour ?? 'rgba(255,255,255,.6)' }, onFocus: () => onFocused?.(app), onActivate: () => launchApp(app), onOKActionDescription: app.installed ? 'Open' : 'Install', onSecondaryButton: () => openPage(app.appId), onSecondaryActionDescription: 'Details', onMenuButton: (e) => appTileMenu(app, collectionId, e?.currentTarget ?? e?.target), onMenuActionDescription: 'Options', onContextMenu: (e) => { e.preventDefault?.(); appTileMenu(app, collectionId, e.currentTarget); }, onClick: () => launchApp(app), children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [
+    const ref = SP_REACT.useRef(null);
+    return SP_JSX.jsx(DFL.Focusable, { ref, className: `sh-app${big ? ' sh-app-big' : ''}`, focusClassName: "sh-app-focus", noFocusRing: true, preferredFocus: first, style: { '--sh-glow': art?.colour ?? 'rgba(255,255,255,.6)' }, onFocus: (e) => onFocused?.(app, ref.current ?? e?.currentTarget), onActivate: () => launchApp(app), onOKActionDescription: app.installed ? 'Open' : 'Install', onSecondaryButton: () => openPage(app.appId), onSecondaryActionDescription: 'Details', onMenuButton: (e) => appTileMenu(app, collectionId, e?.currentTarget ?? e?.target), onMenuActionDescription: 'Options', onContextMenu: (e) => { e.preventDefault?.(); appTileMenu(app, collectionId, e.currentTarget); }, onClick: () => launchApp(app), children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [
                 SP_JSX.jsxs("div", { className: "sh-app-box", children: [
                         art?.url ? SP_JSX.jsx("img", { className: "sh-app-art", src: art.url, alt: "", draggable: false }) : SP_JSX.jsx("div", { className: "sh-app-name", children: app.name }),
                         SP_JSX.jsx("div", { className: "sh-app-shine" }),
@@ -21296,10 +21297,10 @@ function AppTile({ app, first, collectionId, onFocused, big = false }) {
 }
 const APPS_CSS = `
 .sh-apps { position: absolute; inset: 0; overflow: clip; color: #fff; background: #06080c; }
-.sh-apps-bg { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: no-repeat; opacity: 0; transition: opacity 600ms ease, background-color 600ms ease; }
-.sh-apps-bg.on { opacity: .5; }
+.sh-apps-bg { position: absolute; inset: -80px; background-size: cover; background-position: center; filter: blur(70px) saturate(1.5); opacity: 0; transform: scale(1.1); transition: opacity 600ms ease; }
+.sh-apps-bg.on { opacity: .55; }
 .sh-apps-veil { position: absolute; inset: 0; background: radial-gradient(120% 80% at 15% 0%, transparent 0%, rgba(6,8,12,.55) 55%, rgba(6,8,12,.92) 100%), linear-gradient(180deg, rgba(6,8,12,.2) 0%, rgba(6,8,12,.75) 60%, #06080c 100%); }
-.sh-apps-scroll { position: absolute; inset: 0; overflow-y: auto; padding: 64px 56px 56px; box-sizing: border-box; scroll-behavior: smooth; }
+.sh-apps-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; padding: 64px 56px 56px; box-sizing: border-box; }
 .sh-apps-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
 .sh-apps-kicker { font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .6; }
 .sh-apps-title { font-size: 40px; font-weight: 800; letter-spacing: -.01em; line-height: 1.05; margin-top: 6px; max-width: 760px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 200ms ease; }
@@ -21587,19 +21588,47 @@ function AppsPage() {
     const rows = [];
     for (let i = 0; i < apps.length; i += APPS_COLUMNS)
         rows.push(apps.slice(i, i + APPS_COLUMNS));
-    const [focused, setFocused] = SP_REACT.useState(null);
+    const [focused, setFocusedApp] = SP_REACT.useState(null);
+    const scrollRef = SP_REACT.useRef(null);
+    /**
+     * The page keeps its own "camera": the first row of tiles shows the page from the top (header in view); any other
+     * row is brought to the middle of the screen. Steam's own scrolling only nudged a tile into view, so coming back up
+     * left the header cut off; it is undone after each move, and the page never drifts sideways.
+     */
+    const setFocused = (app, el) => {
+        setFocusedApp(app);
+        const box = scrollRef.current;
+        if (!box || !el)
+            return;
+        const view = box.ownerDocument?.defaultView;
+        const settle = () => {
+            box.scrollLeft = 0;
+            const row = el.closest('.sh-apps-row, .sh-apps-recent');
+            const firstRow = !!row && row === (box.querySelector('.sh-apps-recent') ?? box.querySelector('.sh-apps-grid .sh-apps-row'));
+            let top;
+            if (firstRow)
+                top = 0;
+            else {
+                const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+                top = box.scrollTop + (r.top + r.height / 2) - (b.top + b.height * 0.56);
+            }
+            box.scrollTo({ top: Math.max(0, top), left: 0, behavior: 'smooth' });
+        };
+        settle();
+        view?.requestAnimationFrame?.(settle); // after Steam's own scroll for the same move
+    };
     const shownApp = focused && apps.some((a) => a.appId === focused.appId) ? focused : (showRecent ? recent[0] : apps[0]) ?? null;
     const art = useAppArt(shownApp?.appId ?? 0);
     const isWeb = shownApp ? webAppIdSet.has(shownApp.appId >>> 0) : false;
     const pick = (e) => chooseAppsCollection(e?.currentTarget ?? e?.target, appsCollection);
     const pills = SP_JSX.jsxs(DFL.Focusable, { className: "sh-apps-pills", "flow-children": "row", children: [
-            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, onActivate: () => openAddWebApp(chosen?.id ?? null), onClick: () => openAddWebApp(chosen?.id ?? null), onOKActionDescription: 'Add web app', children: "+ Add web app" }),
-            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onActivate: pick, onClick: pick, onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? chosen.name : 'Choose a collection'] }) }),
+            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, onFocus: () => scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }), onActivate: () => openAddWebApp(chosen?.id ?? null), onClick: () => openAddWebApp(chosen?.id ?? null), onOKActionDescription: 'Add web app', children: "+ Add web app" }),
+            SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onFocus: () => scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }), onActivate: pick, onClick: pick, onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? chosen.name : 'Choose a collection'] }) }),
         ] });
     return SP_JSX.jsxs("div", { className: "sh-apps", children: [SP_JSX.jsx("style", { children: APPS_CSS }),
-            SP_JSX.jsx("div", { className: `sh-apps-bg${art?.soft || art?.colour ? ' on' : ''}`, style: art?.soft ? { backgroundImage: `url("${art.soft}")` } : art?.colour ? { backgroundImage: `radial-gradient(90% 70% at 20% 10%, ${art.colour}, transparent 70%)` } : undefined }),
+            SP_JSX.jsx("div", { className: `sh-apps-bg${art?.url ? ' on' : ''}`, style: art?.url ? { backgroundImage: `url("${art.url}")` } : undefined }),
             SP_JSX.jsx("div", { className: "sh-apps-veil" }),
-            SP_JSX.jsx("div", { className: "sh-apps-scroll", children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
+            SP_JSX.jsx("div", { className: "sh-apps-scroll", ref: scrollRef, onScroll: (e) => { if (e.currentTarget.scrollLeft) e.currentTarget.scrollLeft = 0; }, children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
                         SP_JSX.jsxs("div", { className: "sh-apps-head", children: [
                                 SP_JSX.jsxs("div", { children: [
                                         SP_JSX.jsx("div", { className: "sh-apps-kicker", children: chosen ? `Apps \u00b7 ${apps.length}` : 'Apps' }),
