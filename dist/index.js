@@ -21296,7 +21296,7 @@ function AppTile({ app, first, collectionId, onFocused, big = false }) {
             ] }) });
 }
 const APPS_CSS = `
-.sh-apps { position: absolute; inset: 0; overflow: clip; color: #fff; background: #06080c; }
+.sh-apps { position: fixed; inset: 0; overflow: clip; color: #fff; background: #06080c; } /* the whole screen: over the strip Steam keeps for its (hidden) top bar */
 .sh-apps-bg { position: absolute; inset: -80px; background-size: cover; background-position: center; filter: blur(70px) saturate(1.5); opacity: 0; transform: scale(1.1); transition: opacity 600ms ease; }
 .sh-apps-bg.on { opacity: .55; }
 .sh-apps-veil { position: absolute; inset: 0; background: radial-gradient(120% 80% at 15% 0%, transparent 0%, rgba(6,8,12,.55) 55%, rgba(6,8,12,.92) 100%), linear-gradient(180deg, rgba(6,8,12,.2) 0%, rgba(6,8,12,.75) 60%, #06080c 100%); }
@@ -21328,8 +21328,6 @@ const APPS_CSS = `
 .sh-app.sh-app-focus .sh-app-box { transform: scale(1.08); box-shadow: 0 0 0 3px #fff, 0 0 34px 4px var(--sh-glow), 0 22px 44px -14px rgba(0,0,0,.95); }
 .sh-app.sh-app-focus .sh-app-shine { opacity: 1; }
 .sh-app.sh-app-focus .sh-app-label { opacity: 1; }
-/* No status bar over the Apps page (the page's own header is at the top); Steam's own bar stays hidden under it. */
-.gg-status-global { visibility: hidden !important; }
 .sh-apps-empty { margin: 14vh auto 0; max-width: 620px; text-align: center; font-size: 18px; line-height: 1.5; opacity: .85; }
 `;
 // ---- Web apps: a website as an app (Chrome in kiosk mode, controller navigation injected by the backend) ----
@@ -21597,13 +21595,17 @@ function AppsPage() {
      * row is brought to the middle of the screen. Steam's own scrolling only nudged a tile into view, so coming back up
      * left the header cut off; it is undone after each move, and the page never drifts sideways.
      */
+    const lastFocus = SP_REACT.useRef(null);
     const setFocused = (app, el) => {
         setFocusedApp(app);
         const box = scrollRef.current;
         if (!box || !el)
             return;
+        lastFocus.current = el;
         const view = box.ownerDocument?.defaultView;
         const settle = () => {
+            if (lastFocus.current !== el)
+                return; // a later move took over
             box.scrollLeft = 0;
             const row = el.closest('.sh-apps-row, .sh-apps-recent');
             const firstRow = !!row && row === (box.querySelector('.sh-apps-recent') ?? box.querySelector('.sh-apps-grid .sh-apps-row'));
@@ -21614,16 +21616,27 @@ function AppsPage() {
                 const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
                 top = box.scrollTop + (r.top + r.height / 2) - (b.top + b.height * 0.56);
             }
-            box.scrollTo({ top: Math.max(0, top), left: 0, behavior: 'smooth' });
+            const target = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight));
+            if (Math.abs(box.scrollTop - target) > 2)
+                box.scrollTo({ top: target, left: 0, behavior: 'smooth' });
         };
         settle();
-        view?.requestAnimationFrame?.(settle); // after Steam's own scroll for the same move
+        // Steam scrolls too (its own nudge into view, which can stop a smooth scroll half way when moves come fast):
+        // look again after it, and once the scrolling has had time to finish.
+        view?.requestAnimationFrame?.(settle);
+        setTimeout(settle, 140);
+        setTimeout(settle, 380);
     };
     const shownApp = focused && apps.some((a) => a.appId === focused.appId) ? focused : (showRecent ? recent[0] : apps[0]) ?? null;
     const art = useAppArt(shownApp?.appId ?? 0);
     const isWeb = shownApp ? webAppIdSet.has(shownApp.appId >>> 0) : false;
     const pick = (e) => chooseAppsCollection(e?.currentTarget ?? e?.target, appsCollection);
-    const pills = SP_JSX.jsxs(DFL.Focusable, { className: "sh-apps-pills", "flow-children": "row", children: [
+    const pills = SP_JSX.jsxs(DFL.Focusable, { className: "sh-apps-pills", "flow-children": "row", onButtonDown: (evt) => {
+            if (Number(evt?.detail?.button) === 9) { // Up: the top of the page (not into Steam's hidden top bar)
+                evt.preventDefault?.();
+                evt.stopPropagation?.();
+            }
+        }, children: [
             SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, onFocus: () => scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }), onActivate: () => openAddWebApp(chosen?.id ?? null), onClick: () => openAddWebApp(chosen?.id ?? null), onOKActionDescription: 'Add web app', children: "+ Add web app" }),
             SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onFocus: () => scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }), onActivate: pick, onClick: pick, onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? chosen.name : 'Choose a collection'] }) }),
         ] });
