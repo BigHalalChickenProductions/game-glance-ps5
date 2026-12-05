@@ -19573,6 +19573,20 @@ function SearchIcon() {
  * hidden (hidden, it still took the controller's Down and a finger's scroll). Given back when the page closes.
  */
 const STEAM_BAR_GONE = 'data-sh-bar-gone';
+/**
+ * Shattered Home's full-screen pages are laid out for a 1280 x 800 screen and fitted to the window Steam really has, as
+ * Home is (homeCanvas): on a Steam whose page is smaller or larger in CSS pixels (its UI scale), the layout keeps its
+ * proportions instead of overflowing (text running into its neighbours, a zoomed-in look).
+ */
+const PAGE_DESIGN = { width: 1280, height: 800 };
+function FitCanvas({ children }) {
+    const [win, setWin] = SP_REACT.useState(null);
+    const marker = SP_REACT.useCallback((el) => { if (el) setWin(el.ownerDocument?.defaultView ?? null); }, []);
+    const { width, height } = useViewport(win);
+    const ok = width > 0 && height > 0;
+    const scale = ok ? Math.min(width / PAGE_DESIGN.width, height / PAGE_DESIGN.height) : 1;
+    return SP_JSX.jsx("div", { ref: marker, style: { position: 'fixed', inset: 0, overflow: 'hidden' }, children: SP_JSX.jsx("div", { style: { position: 'absolute', left: 0, top: 0, width: ok ? width / scale : '100%', height: ok ? height / scale : '100%', transform: `scale(${scale})`, transformOrigin: '0 0' }, children: children }) });
+}
 function NoSteamTopBar() {
     const [doc, setDoc] = SP_REACT.useState(null);
     const marker = SP_REACT.useCallback((el) => { if (el) setDoc(el.ownerDocument); }, []);
@@ -19652,7 +19666,7 @@ function wxSky(kind) {
     }[kind] ?? ['#4a5a78', '#101622'];
 }
 const WEATHER_CSS = `
-.sh-wx { position: fixed; inset: 0; overflow: clip; color: #fff; background: #07090d; font-family: inherit; }
+.sh-wx { position: absolute; inset: 0; overflow: clip; color: #fff; background: #07090d; font-family: inherit; }
 .sh-wx-sky { position: absolute; inset: 0; transition: background 600ms ease; }
 .sh-wx-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,9,13,0) 0%, rgba(7,9,13,.35) 45%, rgba(7,9,13,.85) 100%); }
 .sh-wx-bigicon { position: absolute; right: -60px; top: -40px; font-size: 520px; opacity: .08; pointer-events: none; }
@@ -19678,7 +19692,7 @@ const WEATHER_CSS = `
 .sh-wx-hour-i { font-size: 28px; } .sh-wx-hour-i svg { display: block; }
 .sh-wx-hour-temp { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .sh-wx-rain { font-size: 12px; font-weight: 700; color: #8cc8ff; min-height: 14px; }
-.sh-wx-day { display: grid; grid-template-columns: 90px 40px 70px 56px 1fr 56px; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid rgba(255,255,255,.08); }
+.sh-wx-day { display: grid; grid-template-columns: 96px 40px 64px 56px minmax(0, 1fr) 56px; align-items: center; gap: 12px; padding: 10px 4px; border-top: 1px solid rgba(255,255,255,.08); }
 .sh-wx-day:first-of-type { border-top: 0; }
 .sh-wx-day-name { font-size: 17px; font-weight: 700; }
 .sh-wx-day-i { font-size: 26px; } .sh-wx-day-i svg { display: block; }
@@ -19687,9 +19701,9 @@ const WEATHER_CSS = `
 .sh-wx-bar { position: relative; height: 6px; border-radius: 999px; background: rgba(255,255,255,.12); }
 .sh-wx-bar i { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #7cc4ff, #ffd36b, #ff8a4c); }
 .sh-wx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.sh-wx-tile { border-radius: 16px; padding: 14px 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); }
+.sh-wx-tile { min-width: 0; overflow: hidden; border-radius: 16px; padding: 14px 16px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); }
 .sh-wx-tile-k { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .55; }
-.sh-wx-tile-v { font-size: 26px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.sh-wx-tile-v { font-size: 26px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-wx-tile-s { font-size: 13px; opacity: .65; margin-top: 4px; }
 .sh-wx-msg { margin: 26vh auto 0; text-align: center; font-size: 20px; opacity: .85; max-width: 640px; line-height: 1.5; }
 .sh-wx-over { position: absolute; inset: 0; z-index: 5; background: rgba(5,7,10,.5); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; animation: sh-wx-in 220ms ease; }
@@ -19701,14 +19715,16 @@ const WEATHER_CSS = `
 .sh-wx-panel-title { font-size: 28px; font-weight: 800; }
 .sh-wx-panel-sub { font-size: 15px; opacity: .6; }
 .sh-wx-panel-body { flex: 1; overflow-y: auto; padding: 0 30px 28px; }
-.sh-wx-hrow { display: grid; grid-template-columns: 84px 40px 1fr 70px 110px 70px 80px 110px; align-items: center; gap: 10px; padding: 11px 6px; border-top: 1px solid rgba(255,255,255,.07); font-size: 16px; }
+.sh-wx-hrow { display: grid; grid-template-columns: 76px 34px minmax(0, 1.6fr) minmax(0, .7fr) minmax(0, 1fr) minmax(0, .7fr) minmax(0, .8fr) minmax(0, 1fr); align-items: center; gap: 10px; padding: 11px 6px; border-top: 1px solid rgba(255,255,255,.07); font-size: 15px; }
+.sh-wx-hrow > div { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sh-wx-hrow:first-child { border-top: 0; }
 .sh-wx-hrow.head { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .5; padding-top: 0; }
 .sh-wx-hrow .t { font-weight: 700; } .sh-wx-hrow .i { font-size: 24px; } .sh-wx-hrow .i svg { display: block; }
 .sh-wx-hrow .big { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; } .sh-wx-hrow .dim { opacity: .7; font-variant-numeric: tabular-nums; }
 .sh-wx-hrow .blue { color: #8cc8ff; font-weight: 700; }
-.sh-wx-dcard { display: grid; grid-template-columns: 150px 50px minmax(0, 1fr) 110px 140px 90px 46px 180px; white-space: nowrap; align-items: center; gap: 12px; padding: 14px 16px; margin-top: 10px; border-radius: 18px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); }
-.sh-wx-dcard .n { font-size: 19px; font-weight: 800; } .sh-wx-dcard .n small { display: block; font-size: 13px; font-weight: 600; opacity: .55; margin-top: 2px; }
+.sh-wx-dcard { display: grid; grid-template-columns: minmax(0, 1.2fr) 44px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, .8fr) minmax(0, .4fr) minmax(0, 1.6fr); white-space: nowrap; align-items: center; gap: 12px; padding: 14px 16px; margin-top: 10px; border-radius: 18px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); }
+.sh-wx-dcard > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sh-wx-dcard .n { font-size: 18px; font-weight: 800; } .sh-wx-dcard .n small { display: block; font-size: 13px; font-weight: 600; opacity: .55; margin-top: 2px; }
 .sh-wx-dcard .i { font-size: 34px; } .sh-wx-dcard .i svg { display: block; }
 .sh-wx-dcard .w { font-size: 16px; font-weight: 600; }
 .sh-wx-dcard .k { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .5; }
@@ -19727,7 +19743,7 @@ function WeatherCard({ title, children, onButtonDown, first, on = false, onClick
                 return;
             const go = () => {
                 const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
-                const top = first ? 0 : box.scrollTop + (r.top + r.height / 2) - (b.top + b.height * 0.55);
+                const top = first ? 0 : box.scrollTop + ((r.top + r.height / 2) - (b.top + b.height * 0.55)) / ((b.height / box.clientHeight) || 1);
                 box.scrollTo({ top: Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight)), behavior: 'smooth' });
             };
             go();
@@ -19850,7 +19866,7 @@ function WeatherPage() {
             return;
         const go = () => {
             const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
-            const top = index === 0 ? 0 : box.scrollTop + (r.top + r.height / 2) - (b.top + b.height * 0.55);
+            const top = index === 0 ? 0 : box.scrollTop + ((r.top + r.height / 2) - (b.top + b.height * 0.55)) / ((b.height / box.clientHeight) || 1);
             box.scrollTo({ top: Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight)), behavior: 'smooth' });
         };
         go();
@@ -19879,7 +19895,7 @@ function WeatherPage() {
                 if (open !== null) { // the expanded view: Up/Down scroll it, A or B close it
                     if (button === 1 || button === 2) {
                         setExpanded(null);
-                        playNavSound('ToastMisc');
+                        playNavSound('BasicNav');
                     }
                     else if (button === 9 || button === 10)
                         expandedBody.current?.scrollBy?.({ top: (button === 10 ? 1 : -1) * 180, behavior: 'smooth' });
@@ -19913,8 +19929,8 @@ function WeatherPage() {
         return () => win.removeEventListener('vgp_onbuttondown', onButton, true);
     }, [pageDoc, !!data]);
     if (!data)
-        return SP_JSX.jsxs("div", { className: "sh-wx", children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}), SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: 'radial-gradient(120% 90% at 80% 0%, #3a4a6a, #07090d 70%)' } }),
-                SP_JSX.jsx(DFL.Focusable, { className: "sh-wx-scroll", children: SP_JSX.jsx("div", { className: "sh-wx-msg", children: error ? `Weather isn't available right now. ${error}` : 'Getting the weather\u2026' }) })] });
+        return SP_JSX.jsx(FitCanvas, { children: SP_JSX.jsxs("div", { className: "sh-wx", children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}), SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: 'radial-gradient(120% 90% at 80% 0%, #3a4a6a, #07090d 70%)' } }),
+                SP_JSX.jsx(DFL.Focusable, { className: "sh-wx-scroll", children: SP_JSX.jsx("div", { className: "sh-wx-msg", children: error ? `Weather isn't available right now. ${error}` : 'Getting the weather\u2026' }) })] }) });
     const c = data.current;
     const twelve = data.fahrenheit;
     const kindNow = weatherKind(c.weather_code, c.is_day !== 0);
@@ -19933,7 +19949,7 @@ function WeatherPage() {
     const uv = daily.uv_index_max?.[0];
     const uvWord = !Number.isFinite(uv) ? '' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
     const tile = (k, v, sub) => SP_JSX.jsxs("div", { className: "sh-wx-tile", children: [SP_JSX.jsx("div", { className: "sh-wx-tile-k", children: k }), SP_JSX.jsx("div", { className: "sh-wx-tile-v", children: v }), sub ? SP_JSX.jsx("div", { className: "sh-wx-tile-s", children: sub }) : null] }, k);
-    return SP_JSX.jsxs("div", { className: "sh-wx", ref: (el) => { pageRef.current = el; if (el && el.ownerDocument !== pageDoc) setPageDoc(el.ownerDocument); }, children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
+    return SP_JSX.jsx(FitCanvas, { children: SP_JSX.jsxs("div", { className: "sh-wx", ref: (el) => { pageRef.current = el; if (el && el.ownerDocument !== pageDoc) setPageDoc(el.ownerDocument); }, children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
             SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: `radial-gradient(110% 85% at 85% 0%, ${glow} 0%, ${deep} 55%, #07090d 100%)` } }),
             SP_JSX.jsx("div", { className: "sh-wx-veil" }),
             SP_JSX.jsx("div", { className: "sh-wx-bigicon", children: SP_JSX.jsx(WeatherIcon, { kind: kindNow.kind }) }),
@@ -19977,7 +19993,7 @@ function WeatherPage() {
                                 ] }) }),
                     ] }) }),
             expanded !== null && SP_JSX.jsx(WeatherExpanded, { which: expanded, data, bodyRef: expandedBody, onClose: () => setExpanded(null) }),
-        ] });
+        ] }) });
 }
 function showWeatherCard(w) {
     const { words } = weatherKind(w.code, w.day);
@@ -21707,7 +21723,7 @@ function AppTile({ app, first, collectionId, onFocused, big = false }) {
             ] }) });
 }
 const APPS_CSS = `
-.sh-apps { position: fixed; inset: 0; overflow: clip; color: #fff; background: #06080c; } /* the whole screen: over the strip Steam keeps for its (hidden) top bar */
+.sh-apps { position: absolute; inset: 0; overflow: clip; color: #fff; background: #06080c; } /* the whole screen: over the strip Steam keeps for its (hidden) top bar */
 .sh-apps-bg { position: absolute; inset: -80px; background-size: cover; background-position: center; filter: blur(70px) saturate(1.5); opacity: 0; transform: scale(1.1); transition: opacity 600ms ease; }
 .sh-apps-bg.on { opacity: .55; }
 .sh-apps-veil { position: absolute; inset: 0; background: radial-gradient(120% 80% at 15% 0%, transparent 0%, rgba(6,8,12,.55) 55%, rgba(6,8,12,.92) 100%), linear-gradient(180deg, rgba(6,8,12,.2) 0%, rgba(6,8,12,.75) 60%, #06080c 100%); }
@@ -22025,7 +22041,7 @@ function AppsPage() {
                 top = 0;
             else {
                 const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
-                top = box.scrollTop + (r.top + r.height / 2) - (b.top + b.height * 0.56);
+                top = box.scrollTop + ((r.top + r.height / 2) - (b.top + b.height * 0.56)) / ((b.height / box.clientHeight) || 1);
             }
             const target = Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight));
             if (Math.abs(box.scrollTop - target) > 2)
@@ -22051,7 +22067,7 @@ function AppsPage() {
             SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, onFocus: () => scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }), onActivate: () => openAddWebApp(chosen?.id ?? null), onClick: () => openAddWebApp(chosen?.id ?? null), onOKActionDescription: 'Add web app', children: "+ Add web app" }),
             SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onFocus: () => scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }), onActivate: pick, onClick: pick, onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? chosen.name : 'Choose a collection'] }) }),
         ] });
-    return SP_JSX.jsxs("div", { className: "sh-apps", children: [SP_JSX.jsx("style", { children: APPS_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
+    return SP_JSX.jsx(FitCanvas, { children: SP_JSX.jsxs("div", { className: "sh-apps", children: [SP_JSX.jsx("style", { children: APPS_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
             SP_JSX.jsx("div", { className: `sh-apps-bg${art?.url ? ' on' : ''}`, style: art?.url ? { backgroundImage: `url("${art.url}")` } : undefined }),
             SP_JSX.jsx("div", { className: "sh-apps-veil" }),
             SP_JSX.jsx("div", { className: "sh-apps-scroll", ref: scrollRef, onScroll: (e) => { if (e.currentTarget.scrollLeft) e.currentTarget.scrollLeft = 0; }, children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
@@ -22071,7 +22087,7 @@ function AppsPage() {
                                     SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-grid", "flow-children": "column", children: rows.map((row, r) => SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-row", "flow-children": "row", navEntryPreferPosition: NAV_MAINTAIN_X, children: row.map((app, i) => SP_JSX.jsx(AppTile, { app, first: !showRecent && r === 0 && i === 0, collectionId: chosen?.id ?? null, onFocused: setFocused }, app.appId)) }, r)) }),
                                 ] }),
                     ] }) }),
-        ] });
+        ] }) });
 }
 /**
  * The Apps entry in Steam's main menu (between Library and Store). Steam builds that menu from a fixed list inside its
