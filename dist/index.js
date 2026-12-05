@@ -19647,68 +19647,87 @@ function WeatherGlyph({ kind }) {
     return SP_JSX.jsx("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", "aria-hidden": "true", children: parts[kind] ?? parts.cloud });
 }
 /**
- * The full-colour weather icons (the weather page and Home's pill), in the style of a phone's weather app: solid white
- * clouds in front of a yellow sun or a pale moon, blue rain, white snow, a yellow bolt. Clouds are filled, so whatever
- * is behind them is hidden instead of showing through.
+ * The weather icons of the weather page and Home's pill, in the manner of a phone's weather app: solid shapes, and where
+ * one sits in front of another (a cloud before the sun, the moon or a second cloud) a thin clear gap is cut around the
+ * front one, so each shape stands apart. Rain, snow and hail hang just under the cloud with the same gap. In colour
+ * (white clouds, yellow sun, cream moon, blue rain) on the weather page; `mono` draws it all in the text colour (Home's
+ * white pill).
  */
-const WX_COL = { sun: '#ffc93c', cloud: '#f6f8fb', back: '#b4bfcc', storm: '#d5dbe3', rain: '#4db2ff', moon: '#f4f1e4', flake: '#ffffff', hail: '#dff3ff', fog: '#c3ccd6' };
+const WX_COL = { sun: '#ffc93c', cloud: '#f6f8fb', back: '#aeb9c6', storm: '#d3d9e2', rain: '#4db2ff', moon: '#f4f1e4', flake: '#ffffff', hail: '#dff3ff', fog: '#c3ccd6' };
 const WX_CLOUD = "M7 19.6h10.2a4.3 4.3 0 0 0 .6-8.56 5.8 5.8 0 0 0-11.05 1.1A3.75 3.75 0 0 0 7 19.6z";
-function WeatherIcon({ kind }) {
-    const K = WX_COL;
-    const cloudAt = (key, tr, fill = K.cloud) => SP_JSX.jsx("path", { d: WX_CLOUD, fill, transform: tr }, key);
-    const high = (fill) => cloudAt('h', 'translate(.6 -5.4) scale(.95)', fill);
+/** The clear gap cut around a shape that sits in front of another, in icon units (24 per icon). */
+const WX_GAP = 1.5;
+let wxIconSeq = 0;
+function WeatherIcon({ kind, mono = false }) {
+    const id = SP_REACT.useRef(null);
+    if (id.current === null)
+        id.current = `sh-wx-cut-${++wxIconSeq}`;
+    const K = mono ? Object.fromEntries(Object.keys(WX_COL).map((k) => [k, 'currentColor'])) : WX_COL;
+    const tr = ([x, y, k]) => `translate(${x} ${y}) scale(${k})`;
     const sun = (cx, cy, r, key = 's') => SP_JSX.jsxs("g", { children: [SP_JSX.jsx("circle", { cx, cy, r, fill: K.sun }), SP_JSX.jsx("path", { d: [0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
                     const rad = (a * Math.PI) / 180;
-                    return `M${cx + Math.cos(rad) * (r * 1.45)} ${cy + Math.sin(rad) * (r * 1.45)}L${cx + Math.cos(rad) * (r * 1.95)} ${cy + Math.sin(rad) * (r * 1.95)}`;
-                }).join(''), stroke: K.sun, strokeWidth: r * .42, strokeLinecap: 'round', fill: 'none' })] }, key);
-    const moon = (key, tr) => SP_JSX.jsx("path", { d: "M19.6 14.6A8 8 0 1 1 9.4 4.4a6.4 6.4 0 0 0 10.2 10.2z", fill: K.moon, transform: tr }, key);
+                    return `M${cx + Math.cos(rad) * (r * 1.5)} ${cy + Math.sin(rad) * (r * 1.5)}L${cx + Math.cos(rad) * (r * 1.95)} ${cy + Math.sin(rad) * (r * 1.95)}`;
+                }).join(''), stroke: K.sun, strokeWidth: Math.max(1.3, r * .36), strokeLinecap: 'round', fill: 'none' })] }, key);
+    const moon = (key, t) => SP_JSX.jsx("path", { d: "M19.6 14.6A8 8 0 1 1 9.4 4.4a6.4 6.4 0 0 0 10.2 10.2z", fill: K.moon, transform: t }, key);
     const star = (x, y, r, key) => SP_JSX.jsx("path", { d: `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}z`, fill: K.moon }, key);
     const lines = (d, key, color, w = 1.9) => SP_JSX.jsx("path", { d, stroke: color, strokeWidth: w, strokeLinecap: 'round', fill: 'none' }, key);
     const drops = (pts, key, len = 2.6, w = 1.9) => lines(pts.map(([x, y]) => `M${x} ${y}l${-len * .35} ${len}`).join(''), key, K.rain, w);
     const dots = (pts, key, color, r = 1) => SP_JSX.jsx("g", { children: pts.map(([x, y], i) => SP_JSX.jsx("circle", { cx: x, cy: y, r, fill: color }, i)) }, key);
     const flake = (cx, cy, r, key) => lines(`M${cx} ${cy - r}V${cy + r}M${cx - r * .87} ${cy - r / 2}L${cx + r * .87} ${cy + r / 2}M${cx - r * .87} ${cy + r / 2}L${cx + r * .87} ${cy - r / 2}`, key, K.flake, 1.3);
-    const bolt = SP_JSX.jsx("path", { d: "M13.4 13.2l-4 5.6h2.9l-1.5 4.4 5-6.4h-2.9l1.8-3.6z", fill: K.sun, stroke: K.sun, strokeWidth: .5, strokeLinejoin: 'round' }, 'b');
-    const hail = (pts, key) => SP_JSX.jsx("g", { children: pts.map(([x, y], i) => SP_JSX.jsx("circle", { cx: x, cy: y, r: 1.25, fill: K.hail, stroke: K.rain, strokeWidth: .6 }, i)) }, key);
-    // A sun or moon peeking out behind a raised cloud, for showers.
-    const peek = (night) => night ? moon('m', 'translate(-.6 -.6) scale(.56)') : sun(7.4, 6.2, 3);
-    const showerCloud = cloudAt('h', 'translate(3.6 -3.6) scale(.84)');
-    const shift = (pts, dx = 1.6) => pts.map(([x, y]) => [x + dx, y]);
-    const parts = {
-        sun: [sun(12, 12, 4.6)],
-        moon: [moon('m', 'translate(.5 .5) scale(.95)'), star(18.5, 5, 1.5, 'a'), star(20.5, 10, .9, 'b')],
-        'mostly-sun': [sun(10, 9.5, 4.2), cloudAt('c', 'translate(8.2 9) scale(.62)')],
-        'mostly-moon': [moon('m', 'translate(-1 -1) scale(.85)'), star(19.5, 4.5, 1.2, 'a'), cloudAt('c', 'translate(8.2 9) scale(.62)')],
-        partly: [sun(8.6, 8.2, 3.6), cloudAt('c', 'translate(1.2 1) scale(.92)')],
-        'partly-night': [moon('m', 'translate(-1 -1.4) scale(.6)'), cloudAt('c', 'translate(1.2 1) scale(.92)')],
-        cloud: [cloudAt('c')],
-        overcast: [cloudAt('b', 'translate(5.5 -3.6) scale(.72)', K.back), cloudAt('c', 'translate(-.4 .6)')],
-        fog: [cloudAt('c', 'translate(.6 -5.4) scale(.95)'), lines("M4.5 17.2h15M7 20.8h12", 'f', K.fog, 2)],
-        'freezing-fog': [cloudAt('c', 'translate(.6 -5.4) scale(.95)'), lines("M4 17.2h11.5M6 20.8h9.5", 'f', K.fog, 2), flake(19.2, 19, 2.4, 'k')],
-        'drizzle-light': [high(), dots([[10, 18.4], [15, 18.4]], 'd', K.rain)],
-        drizzle: [high(), dots([[8.5, 17.8], [12.5, 17.8], [16.5, 17.8], [10.5, 21.2], [14.5, 21.2]], 'd', K.rain)],
-        'drizzle-heavy': [high(), dots([[7.5, 17.6], [11, 17.6], [14.5, 17.6], [18, 17.6], [9.2, 21], [12.7, 21], [16.2, 21]], 'd', K.rain, 1.05)],
-        'freezing-drizzle': [high(), dots([[8.5, 17.8], [12, 17.8], [10.2, 21.2]], 'd', K.rain), flake(16.8, 19.3, 2.3, 'k')],
-        'rain-light': [high(), drops([[10.5, 16.8], [15.5, 16.8]], 'r')],
-        rain: [high(), drops([[9, 16.6], [13.2, 16.6], [17.4, 16.6], [11.4, 19.9], [15.6, 19.9]], 'r', 2.2)],
-        'rain-heavy': [high(), drops([[8, 16.2], [11.6, 16.2], [15.2, 16.2], [18.8, 16.2]], 'r', 5.6, 2.1)],
-        'freezing-rain': [high(), drops([[9, 16.6], [12.8, 16.6], [10.9, 20]], 'r', 2.2), flake(17.2, 19.2, 2.3, 'k')],
-        'snow-light': [high(), flake(9.6, 19, 2, 'a'), flake(15.4, 19, 2, 'b')],
-        snow: [high(), flake(7.6, 18.2, 1.7, 'a'), flake(12.4, 18.2, 1.7, 'b'), flake(17.2, 18.2, 1.7, 'c'), flake(10, 21.7, 1.4, 'd'), flake(14.8, 21.7, 1.4, 'e')],
-        'snow-heavy': [high(), flake(6.6, 17.4, 1.45, 'a'), flake(10.6, 17.4, 1.45, 'b'), flake(14.6, 17.4, 1.45, 'c'), flake(18.6, 17.4, 1.45, 'd'), flake(8.6, 21.3, 1.45, 'e'), flake(12.6, 21.3, 1.45, 'f'), flake(16.6, 21.3, 1.45, 'g')],
-        'snow-grains': [high(), dots([[8, 17.3], [11, 17.3], [14, 17.3], [17, 17.3], [9.5, 19.8], [12.5, 19.8], [15.5, 19.8], [11, 22.2], [14, 22.2]], 's', K.flake, .75)],
-        showers: [peek(false), showerCloud, drops(shift([[10.5, 16.8], [15, 16.8]]), 'r')],
-        'showers-night': [peek(true), showerCloud, drops(shift([[10.5, 16.8], [15, 16.8]]), 'r')],
-        'showers-heavy': [peek(false), showerCloud, drops(shift([[8.6, 16.2], [12.4, 16.2], [16.2, 16.2]]), 'r', 5.4, 2.1)],
-        'showers-heavy-night': [peek(true), showerCloud, drops(shift([[8.6, 16.2], [12.4, 16.2], [16.2, 16.2]]), 'r', 5.4, 2.1)],
-        'snow-showers': [peek(false), showerCloud, flake(11.2, 18.6, 1.9, 'a'), flake(16.8, 18.6, 1.9, 'b')],
-        'snow-showers-night': [peek(true), showerCloud, flake(11.2, 18.6, 1.9, 'a'), flake(16.8, 18.6, 1.9, 'b')],
-        'snow-showers-heavy': [peek(false), showerCloud, flake(9.2, 17.6, 1.6, 'a'), flake(13.9, 17.6, 1.6, 'b'), flake(18.6, 17.6, 1.6, 'c'), flake(11.6, 21.2, 1.3, 'd'), flake(16.2, 21.2, 1.3, 'e')],
-        'snow-showers-heavy-night': [peek(true), showerCloud, flake(9.2, 17.6, 1.6, 'a'), flake(13.9, 17.6, 1.6, 'b'), flake(18.6, 17.6, 1.6, 'c'), flake(11.6, 21.2, 1.3, 'd'), flake(16.2, 21.2, 1.3, 'e')],
-        storm: [high(K.storm), bolt],
-        'storm-hail': [high(K.storm), bolt, hail([[7.6, 18.2], [17.4, 18.6]], 'h')],
-        'storm-hail-heavy': [high(K.storm), bolt, hail([[7, 17.2], [18, 17.2], [8.4, 21.2], [17, 21.4]], 'h')],
+    const hail = (pts, key) => SP_JSX.jsx("g", { children: pts.map(([x, y], i) => SP_JSX.jsx("circle", { cx: x, cy: y, r: 1.3, fill: K.hail, stroke: mono ? 'none' : K.rain, strokeWidth: .6 }, i)) }, key);
+    const bolt = SP_JSX.jsx("path", { d: "M13.6 14.6l-3.7 4.9h2.8l-1.3 3.9 4.6-5.7h-2.8l1.6-3.1z", fill: K.sun, stroke: K.sun, strokeWidth: .5, strokeLinejoin: 'round' }, 'b');
+    // The clouds, as [x, y, scale] of WX_CLOUD (which spans about 3.2-21.6 across and 6.2-19.6 down).
+    const FULL = [0, 0, 1], HIGH = [.6, -5.3, .95], SHOWER = [3.4, -3.2, .84], SIDE = [1.4, 1.2, .9], SMALL = [8.6, 8.8, .64];
+    // Under HIGH (bottom at about 13.3) precipitation starts at 15, a gap below the cloud; under SHOWER at 14.8.
+    const peek = (night) => night ? [moon('m', 'translate(-.4 -.6) scale(.55)')] : [sun(7, 6.4, 3)];
+    const showerDrops = (heavy) => heavy ? drops([[10.6, 15], [14.4, 15], [18.2, 15]], 'r', 5.6, 2.1) : drops([[12, 15.2], [16.6, 15.2]], 'r', 3);
+    const showerSnow = (heavy) => heavy
+        ? [flake(9.6, 17.2, 1.6, 'a'), flake(14.2, 17.2, 1.6, 'b'), flake(18.8, 17.2, 1.6, 'c'), flake(11.9, 21, 1.4, 'd'), flake(16.5, 21, 1.4, 'e')]
+        : [flake(11.6, 17.6, 1.9, 'a'), flake(17, 17.6, 1.9, 'b')];
+    const C = (cloud, back = [], front = [], fill = K.cloud) => ({ cloud, back, front, fill });
+    const icons = {
+        sun: C(null, [], [sun(12, 12, 4.6)]),
+        moon: C(null, [], [moon('m', 'translate(-.4 .6) scale(.92)'), star(18.4, 4.6, 1.6, 'a'), star(20.8, 9.6, 1, 'b')]),
+        'mostly-sun': C(SMALL, [sun(9.6, 9.4, 4.3)]),
+        'mostly-moon': C(SMALL, [moon('m', 'translate(-1.4 -1.2) scale(.86)'), star(19.4, 4.2, 1.3, 'a')]),
+        partly: C(SIDE, [sun(8, 7.8, 3.7)]),
+        'partly-night': C(SIDE, [moon('m', 'translate(-1 -1.2) scale(.6)')]),
+        cloud: C(FULL),
+        overcast: C([-.6, .8, 1], [SP_JSX.jsx("path", { d: WX_CLOUD, fill: K.back, opacity: mono ? .55 : 1, transform: tr([6, -3.8, .72]) }, 'back')]),
+        fog: C(HIGH, [], [lines("M4.5 16.4h15M7 20.4h12", 'f', K.fog, 2)]),
+        'freezing-fog': C(HIGH, [], [lines("M4 16.4h11M6 20.4h9", 'f', K.fog, 2), flake(19.2, 18.4, 2.4, 'k')]),
+        'drizzle-light': C(HIGH, [], [dots([[10, 17], [15, 17]], 'd', K.rain)]),
+        drizzle: C(HIGH, [], [dots([[8.5, 16.6], [12.5, 16.6], [16.5, 16.6], [10.5, 20.2], [14.5, 20.2]], 'd', K.rain)]),
+        'drizzle-heavy': C(HIGH, [], [dots([[7.5, 16.4], [11, 16.4], [14.5, 16.4], [18, 16.4], [9.2, 19.8], [12.7, 19.8], [16.2, 19.8], [10.9, 23], [14.4, 23]], 'd', K.rain, 1)]),
+        'freezing-drizzle': C(HIGH, [], [dots([[8.5, 16.6], [12, 16.6], [10.2, 20.2]], 'd', K.rain), flake(16.8, 18.2, 2.3, 'k')]),
+        'rain-light': C(HIGH, [], [drops([[10.6, 15.2], [15.6, 15.2]], 'r', 3)]),
+        rain: C(HIGH, [], [drops([[9, 15], [13.2, 15], [17.4, 15], [11.4, 19], [15.6, 19]], 'r', 2.4)]),
+        'rain-heavy': C(HIGH, [], [drops([[8, 15], [11.6, 15], [15.2, 15], [18.8, 15]], 'r', 6.2, 2.1)]),
+        'freezing-rain': C(HIGH, [], [drops([[9, 15], [12.8, 15], [10.9, 19]], 'r', 2.4), flake(17.2, 18, 2.3, 'k')]),
+        'snow-light': C(HIGH, [], [flake(9.6, 17.6, 2, 'a'), flake(15.4, 17.6, 2, 'b')]),
+        snow: C(HIGH, [], [flake(7.6, 17, 1.7, 'a'), flake(12.4, 17, 1.7, 'b'), flake(17.2, 17, 1.7, 'c'), flake(10, 20.9, 1.5, 'd'), flake(14.8, 20.9, 1.5, 'e')]),
+        'snow-heavy': C(HIGH, [], [flake(6.6, 16.6, 1.45, 'a'), flake(10.6, 16.6, 1.45, 'b'), flake(14.6, 16.6, 1.45, 'c'), flake(18.6, 16.6, 1.45, 'd'), flake(8.6, 20.6, 1.45, 'e'), flake(12.6, 20.6, 1.45, 'f'), flake(16.6, 20.6, 1.45, 'g')]),
+        'snow-grains': C(HIGH, [], [dots([[8, 16.2], [11, 16.2], [14, 16.2], [17, 16.2], [9.5, 18.9], [12.5, 18.9], [15.5, 18.9], [11, 21.6], [14, 21.6]], 's', K.flake, .8)]),
+        showers: C(SHOWER, peek(false), [showerDrops(false)]),
+        'showers-night': C(SHOWER, peek(true), [showerDrops(false)]),
+        'showers-heavy': C(SHOWER, peek(false), [showerDrops(true)]),
+        'showers-heavy-night': C(SHOWER, peek(true), [showerDrops(true)]),
+        'snow-showers': C(SHOWER, peek(false), showerSnow(false)),
+        'snow-showers-night': C(SHOWER, peek(true), showerSnow(false)),
+        'snow-showers-heavy': C(SHOWER, peek(false), showerSnow(true)),
+        'snow-showers-heavy-night': C(SHOWER, peek(true), showerSnow(true)),
+        storm: C(HIGH, [], [bolt], K.storm),
+        'storm-hail': C(HIGH, [], [bolt, hail([[8, 17.4], [17.8, 17.6]], 'h')], K.storm),
+        'storm-hail-heavy': C(HIGH, [], [bolt, hail([[7.2, 16.6], [18.4, 16.6], [8.6, 20.8], [17.2, 21]], 'h')], K.storm),
     };
-    return SP_JSX.jsx("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", "aria-hidden": "true", children: parts[kind] ?? parts.cloud });
+    const icon = icons[kind] ?? icons.cloud;
+    const cut = icon.cloud && icon.back.length > 0;
+    return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", "aria-hidden": "true", children: [
+            cut && SP_JSX.jsx("defs", { children: SP_JSX.jsxs("mask", { id: id.current, maskUnits: "userSpaceOnUse", x: "-2", y: "-2", width: "28", height: "28", children: [SP_JSX.jsx("rect", { x: "-2", y: "-2", width: "28", height: "28", fill: "#fff" }), SP_JSX.jsx("path", { d: WX_CLOUD, fill: "#000", stroke: "#000", strokeWidth: (WX_GAP * 2) / icon.cloud[2], strokeLinejoin: 'round', transform: tr(icon.cloud) })] }) }),
+            icon.back.length > 0 && SP_JSX.jsx("g", { mask: cut ? `url(#${id.current})` : undefined, children: icon.back }),
+            icon.cloud && SP_JSX.jsx("path", { d: WX_CLOUD, fill: icon.fill, transform: tr(icon.cloud) }),
+            ...icon.front,
+        ] });
 }
 function SearchIcon() {
     return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", "aria-hidden": "true", children: [SP_JSX.jsx("circle", { cx: "10.5", cy: "10.5", r: "6" }), SP_JSX.jsx("path", { d: "M15 15l5 5" })] });
@@ -20429,7 +20448,7 @@ function HomeTopBar({ hidden, barRef, onDown }) {
                                 chip('search', 'Search', SP_JSX.jsx(SearchIcon, {}), () => { try { DFL.Navigation.Navigate('/search/tab/All'); } catch (error) { console.warn(`${LOG_PREFIX} Home: search`, error); } }),
                                 chip('apps', 'Apps', SP_JSX.jsx(AppsIcon, {}), () => { try { DFL.Navigation.Navigate(APPS_ROUTE); } catch (error) { console.warn(`${LOG_PREFIX} Home: Apps`, error); } }),
                                 null,
-                                weather && chip('weather', `${weather.temp}\u00b0`, SP_JSX.jsx(WeatherIcon, { kind: kind.kind }), () => { try { DFL.Navigation.Navigate(WEATHER_ROUTE); } catch (error) { console.warn(`${LOG_PREFIX} Home: weather page`, error); } }, SP_JSX.jsx("span", { className: "gh-top-temp", children: `${weather.temp}\u00b0` })),
+                                weather && chip('weather', `${weather.temp}\u00b0`, SP_JSX.jsx(WeatherIcon, { kind: kind.kind, mono: true }), () => { try { DFL.Navigation.Navigate(WEATHER_ROUTE); } catch (error) { console.warn(`${LOG_PREFIX} Home: weather page`, error); } }, SP_JSX.jsx("span", { className: "gh-top-temp", children: `${weather.temp}\u00b0` })),
                             ] }),
                         SP_JSX.jsx(HomeVolume, { volRef, onDown, onLeft: () => {
                                 const chips = [...(barRef.current?.querySelectorAll?.('.gh-top-chip') ?? [])];
