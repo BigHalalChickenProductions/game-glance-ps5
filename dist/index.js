@@ -19739,16 +19739,34 @@ function wxDay(t, i) {
 }
 const WX_COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 /** The page's sky: a tint for the weather now (warm sun, deep rain, a night blue…). */
+/**
+ * The weather page's sky for an icon kind, as a CSS background: a glow from the top-right corner fading to black. Fog
+ * fades from mint through grey; nights lean violet-blue; snow and ice get a frosty white corner, a soft aurora on the
+ * left and (WEATHER_CSS .sh-wx-snowfall) slow falling snow.
+ */
 function wxSky(kind) {
-    kind = wxFamily(kind ?? 'cloud');
-    return {
-        sun: ['#f59e3b', '#1d3b6e'], partly: ['#e0a458', '#24406a'], 'partly-night': ['#3a4a8a', '#0b1230'], moon: ['#36408a', '#070b22'],
-        cloud: ['#6b7a90', '#1c2330'], fog: ['#8fd1b4', '#20252c'], rain: ['#3d6aa8', '#0c1626'], snow: ['#9fc3e6', '#1a2a40'], storm: ['#6a4a9a', '#100a1e'],
-    }[kind] ?? ['#4a5a78', '#101622'];
+    const fam = wxFamily(kind ?? 'cloud');
+    const glow = (stops) => `radial-gradient(110% 85% at 85% 0%, ${stops}, #07090d 100%)`;
+    switch (fam) {
+        case 'sun': return glow('#f59e3b 0%, #1d3b6e 55%');
+        case 'moon': return glow('#5446a8 0%, #2a2466 28%, #0e0b2c 55%');
+        case 'partly': return glow('#e0a458 0%, #24406a 55%');
+        case 'partly-night': return glow('#5a52a8 0%, #2c2a6a 28%, #120f34 55%');
+        case 'cloud': return glow('#6b7a90 0%, #1c2330 55%');
+        case 'fog': return glow('#8fd1b4 0%, #8a929c 26%, #20252c 58%');
+        case 'rain': return glow('#3d6aa8 0%, #0c1626 55%');
+        case 'snow': return `radial-gradient(55% 45% at 8% 12%, rgba(178, 160, 255, .30), rgba(178, 160, 255, 0) 70%), radial-gradient(40% 35% at 45% 0%, rgba(140, 240, 230, .16), rgba(140, 240, 230, 0) 70%), ${glow('#f2f9ff 0%, #b8dcfa 14%, #6f9fd6 32%, #22375a 58%')}`;
+        case 'storm': return glow('#6a4a9a 0%, #100a1e 55%');
+        default: return glow('#4a5a78 0%, #101622 55%');
+    }
 }
 const WEATHER_CSS = `
 .sh-wx { position: absolute; inset: 0; overflow: clip; color: #fff; background: #07090d; font-family: inherit; }
 .sh-wx-sky { position: absolute; inset: 0; transition: background 600ms ease; }
+.sh-wx-snowfall { position: absolute; inset: 0; pointer-events: none; opacity: .8; background-image: radial-gradient(1.6px 1.6px at 20px 30px, #fff, transparent), radial-gradient(1.2px 1.2px at 90px 120px, #fff, transparent), radial-gradient(2px 2px at 160px 60px, rgba(255,255,255,.9), transparent), radial-gradient(1.4px 1.4px at 230px 170px, #fff, transparent), radial-gradient(1px 1px at 60px 200px, #fff, transparent), radial-gradient(1.8px 1.8px at 280px 90px, rgba(255,255,255,.8), transparent); background-size: 300px 240px; animation: sh-wx-snow 18s linear infinite; -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.6) 55%, transparent 90%); }
+.sh-wx-snowfall::after { content: ''; position: absolute; inset: 0; background-image: radial-gradient(1.2px 1.2px at 40px 50px, #fff, transparent), radial-gradient(1px 1px at 130px 140px, #fff, transparent), radial-gradient(1.5px 1.5px at 200px 20px, #fff, transparent); background-size: 220px 180px; animation: sh-wx-snow2 26s linear infinite; opacity: .7; }
+@keyframes sh-wx-snow { from { background-position: 0 0; } to { background-position: 60px 240px; } }
+@keyframes sh-wx-snow2 { from { background-position: 0 0; } to { background-position: -40px 180px; } }
 .sh-wx-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,9,13,0) 0%, rgba(7,9,13,.35) 45%, rgba(7,9,13,.85) 100%); }
 .sh-wx-bigicon { position: absolute; right: -60px; top: -40px; font-size: 520px; opacity: .08; pointer-events: none; }
 .sh-wx-bigicon svg { display: block; }
@@ -20015,7 +20033,8 @@ function WeatherPage() {
     const c = data.current;
     const twelve = data.fahrenheit;
     const kindNow = weatherKind(c.weather_code, c.is_day !== 0);
-    const [glow, deep] = wxSky(kindNow.kind);
+    const sky = wxSky(kindNow.kind);
+    const snowy = wxFamily(kindNow.kind) === 'snow';
     const daily = data.daily ?? {};
     const hourly = data.hourly ?? {};
     const deg = '\u00b0';
@@ -20031,7 +20050,8 @@ function WeatherPage() {
     const uvWord = !Number.isFinite(uv) ? '' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
     const tile = (k, v, sub) => SP_JSX.jsxs("div", { className: "sh-wx-tile", children: [SP_JSX.jsx("div", { className: "sh-wx-tile-k", children: k }), SP_JSX.jsx("div", { className: "sh-wx-tile-v", children: v }), sub ? SP_JSX.jsx("div", { className: "sh-wx-tile-s", children: sub }) : null] }, k);
     return SP_JSX.jsx(FitCanvas, { children: SP_JSX.jsxs("div", { className: "sh-wx", ref: (el) => { pageRef.current = el; if (el && el.ownerDocument !== pageDoc) setPageDoc(el.ownerDocument); }, children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
-            SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: `radial-gradient(110% 85% at 85% 0%, ${glow} 0%, ${deep} 55%, #07090d 100%)` } }),
+            SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: sky } }),
+            snowy && SP_JSX.jsx("div", { className: "sh-wx-snowfall" }),
             SP_JSX.jsx("div", { className: "sh-wx-veil" }),
             SP_JSX.jsx("div", { className: "sh-wx-bigicon", children: SP_JSX.jsx(WeatherIcon, { kind: kindNow.kind }) }),
             SP_JSX.jsx("div", { className: "sh-wx-scroll", children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
