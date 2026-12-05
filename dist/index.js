@@ -19543,41 +19543,105 @@ function useWeather(on) {
     }, [on]);
     return on ? w : null;
 }
-/** WMO weather codes (Open-Meteo) as a kind and words. */
+/**
+ * Every WMO weather code Open-Meteo reports (its docs list 0-3, 45, 48, 51-57, 61-67, 71-77, 80-82, 85, 86, 95, 96, 99)
+ * as an icon kind and words; at night the clear, partly clear and shower kinds draw a moon. An unknown code is Cloudy.
+ */
+const WMO_CONDITIONS = {
+    0: ['sun', 'moon', 'Sunny', 'Clear'],
+    1: ['mostly-sun', 'mostly-moon', 'Mostly sunny', 'Mostly clear'],
+    2: ['partly', 'partly-night', 'Partly cloudy'],
+    3: ['overcast', 'overcast', 'Overcast'],
+    45: ['fog', 'fog', 'Fog'],
+    48: ['freezing-fog', 'freezing-fog', 'Freezing fog'],
+    51: ['drizzle-light', 'drizzle-light', 'Light drizzle'],
+    53: ['drizzle', 'drizzle', 'Drizzle'],
+    55: ['drizzle-heavy', 'drizzle-heavy', 'Heavy drizzle'],
+    56: ['freezing-drizzle', 'freezing-drizzle', 'Light freezing drizzle'],
+    57: ['freezing-drizzle', 'freezing-drizzle', 'Freezing drizzle'],
+    61: ['rain-light', 'rain-light', 'Light rain'],
+    63: ['rain', 'rain', 'Rain'],
+    65: ['rain-heavy', 'rain-heavy', 'Heavy rain'],
+    66: ['freezing-rain', 'freezing-rain', 'Light freezing rain'],
+    67: ['freezing-rain', 'freezing-rain', 'Freezing rain'],
+    71: ['snow-light', 'snow-light', 'Light snow'],
+    73: ['snow', 'snow', 'Snow'],
+    75: ['snow-heavy', 'snow-heavy', 'Heavy snow'],
+    77: ['snow-grains', 'snow-grains', 'Snow grains'],
+    80: ['showers', 'showers-night', 'Light showers'],
+    81: ['showers', 'showers-night', 'Showers'],
+    82: ['showers-heavy', 'showers-heavy-night', 'Heavy showers'],
+    85: ['snow-showers', 'snow-showers-night', 'Snow showers'],
+    86: ['snow-showers-heavy', 'snow-showers-heavy-night', 'Heavy snow showers'],
+    95: ['storm', 'storm', 'Thunderstorms'],
+    96: ['storm-hail', 'storm-hail', 'Storms with hail'],
+    99: ['storm-hail-heavy', 'storm-hail-heavy', 'Severe hail storms'],
+};
 function weatherKind(code, day) {
-    if (code === 0)
-        return { kind: day ? 'sun' : 'moon', words: day ? 'Sunny' : 'Clear' };
-    if (code <= 2)
-        return { kind: day ? 'partly' : 'partly-night', words: 'Partly cloudy' };
-    if (code === 3)
-        return { kind: 'cloud', words: 'Cloudy' };
-    if (code === 45 || code === 48)
-        return { kind: 'fog', words: 'Foggy' };
-    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82))
-        return { kind: 'rain', words: code >= 80 ? 'Showers' : code <= 57 ? 'Drizzle' : 'Rain' };
-    if ((code >= 71 && code <= 77) || code === 85 || code === 86)
-        return { kind: 'snow', words: 'Snow' };
-    if (code >= 95)
-        return { kind: 'storm', words: 'Thunderstorms' };
-    return { kind: 'cloud', words: 'Cloudy' };
+    const row = WMO_CONDITIONS[code] ?? ['cloud', 'cloud', 'Cloudy'];
+    return { kind: day ? row[0] : row[1], words: day ? row[2] : row[3] ?? row[2] };
+}
+/** The sky family of an icon kind (the page's colours). */
+function wxFamily(kind) {
+    if (kind === 'sun' || kind === 'mostly-sun') return 'sun';
+    if (kind === 'moon' || kind === 'mostly-moon') return 'moon';
+    if (kind === 'partly' || kind === 'partly-night' || kind === 'cloud' || kind === 'overcast') return kind === 'overcast' ? 'cloud' : kind;
+    if (kind.startsWith('storm')) return 'storm';
+    if (kind.includes('fog')) return 'fog';
+    if (kind.startsWith('snow') || kind.startsWith('freezing')) return 'snow';
+    return 'rain';
 }
 function WeatherIcon({ kind }) {
     const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
-    const cloud = SP_JSX.jsx("path", { d: "M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z", ...stroke });
-    const sun = (cx, cy, r) => SP_JSX.jsxs("g", { children: [SP_JSX.jsx("circle", { cx, cy, r, ...stroke }), ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
+    const thin = { ...stroke, strokeWidth: 1.6 };
+    const P = (d, key, st = stroke) => SP_JSX.jsx("path", { d, ...st }, key);
+    const cloud = P("M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z", 'c');
+    const high = P("M7 14h10a3.5 3.5 0 0 0 .4-6.97A5.5 5.5 0 0 0 6.6 8 3 3 0 0 0 7 14z", 'h');
+    const sun = (cx, cy, r, key = 's') => SP_JSX.jsxs("g", { children: [SP_JSX.jsx("circle", { cx, cy, r, ...stroke }), ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => {
                 const rad = (a * Math.PI) / 180;
                 return SP_JSX.jsx("path", { d: `M${cx + Math.cos(rad) * (r + 2.2)} ${cy + Math.sin(rad) * (r + 2.2)}L${cx + Math.cos(rad) * (r + 4.2)} ${cy + Math.sin(rad) * (r + 4.2)}`, ...stroke }, a);
-            })] });
+            })] }, key);
+    const moonAt = (key, tr) => SP_JSX.jsx("g", { transform: tr, children: P("M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z", 'm') }, key);
+    const flake = (cx, cy, r, key) => P(`M${cx} ${cy - r}V${cy + r}M${cx - r * .87} ${cy - r / 2}L${cx + r * .87} ${cy + r / 2}M${cx - r * .87} ${cy + r / 2}L${cx + r * .87} ${cy - r / 2}`, key, thin);
+    const dots = (pts, key, w = 2.6) => P(pts.map(([x, y]) => `M${x} ${y}h.01`).join(''), key, { ...stroke, strokeWidth: w });
+    const hail = (pts, key) => SP_JSX.jsx("g", { children: pts.map(([x, y], i) => SP_JSX.jsx("circle", { cx: x, cy: y, r: 1.1, ...thin }, i)) }, key);
+    const bolt = P("M12.5 15l-2 3.5h3l-2 3.5", 'b');
+    // A smaller cloud with a sun or moon behind it, raised to leave room for showers below.
+    const showerTop = (night) => SP_JSX.jsx("g", { transform: "translate(3 .6) scale(.78)", children: [night ? moonAt('m', 'translate(-4 -4) scale(.55)') : SP_JSX.jsx("g", { transform: "translate(-3 -4) scale(.8)", children: sun(12, 12, 4) }, 's'), cloud] }, 't');
     const parts = {
         sun: [sun(12, 12, 4.2)],
-        moon: [SP_JSX.jsx("path", { d: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z", ...stroke }, "m")],
+        moon: [moonAt('m')],
+        'mostly-sun': [sun(10, 10, 4), SP_JSX.jsx("g", { transform: "translate(9 9.5) scale(.6)", children: cloud }, 'c')],
+        'mostly-moon': [moonAt('m', 'translate(-1 -1) scale(.85)'), SP_JSX.jsx("g", { transform: "translate(9 9.5) scale(.6)", children: cloud }, 'c')],
         partly: [SP_JSX.jsx("g", { transform: "translate(-3 -4) scale(.8)", children: sun(12, 12, 4) }, "s"), cloud],
-        'partly-night': [SP_JSX.jsx("path", { d: "M11 4.5A5 5 0 0 0 16.5 10", ...stroke }, "m"), cloud],
+        'partly-night': [moonAt('m', 'translate(-.5 -.8) scale(.55)'), cloud],
         cloud: [cloud],
-        fog: [SP_JSX.jsx("path", { d: "M4 9h16M3 13h18M5 17h14", ...stroke }, "f")],
-        rain: [SP_JSX.jsx("path", { d: "M7 14h10a3.5 3.5 0 0 0 .4-6.97A5.5 5.5 0 0 0 6.6 8 3 3 0 0 0 7 14z", ...stroke }, "c"), SP_JSX.jsx("path", { d: "M9 17l-1 3M13 17l-1 3M17 17l-1 3", ...stroke }, "r")],
-        snow: [SP_JSX.jsx("path", { d: "M7 14h10a3.5 3.5 0 0 0 .4-6.97A5.5 5.5 0 0 0 6.6 8 3 3 0 0 0 7 14z", ...stroke }, "c"), SP_JSX.jsx("path", { d: "M9 18h.01M13 18h.01M17 18h.01M11 21h.01M15 21h.01", ...stroke, strokeWidth: 2.6 }, "s")],
-        storm: [SP_JSX.jsx("path", { d: "M7 14h10a3.5 3.5 0 0 0 .4-6.97A5.5 5.5 0 0 0 6.6 8 3 3 0 0 0 7 14z", ...stroke }, "c"), SP_JSX.jsx("path", { d: "M12.5 15l-2 3.5h3l-2 3.5", ...stroke }, "b")],
+        overcast: [SP_JSX.jsx("g", { transform: "translate(5 -3) scale(.7)", children: P("M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 11.1 3.5 3.5 0 0 0 7 18z", 'b', { ...stroke, opacity: .55 }) }, 'back'), cloud],
+        fog: [P("M4 9h16M3 13h18M5 17h14", 'f')],
+        'freezing-fog': [P("M3 9h12M2 13h13M4 17h11", 'f'), flake(19.5, 13, 2.6, 'k')],
+        'drizzle-light': [high, dots([[10, 18], [15, 18]], 'd')],
+        drizzle: [high, dots([[9, 17.5], [13, 17.5], [17, 17.5], [11, 21], [15, 21]], 'd')],
+        'drizzle-heavy': [high, dots([[8, 17], [11.5, 17], [15, 17], [18.5, 17], [9.5, 20.5], [13, 20.5], [16.5, 20.5]], 'd')],
+        'freezing-drizzle': [high, dots([[8.5, 17.5], [12, 17.5], [10, 21]], 'd'), flake(16.5, 19, 2.4, 'k')],
+        'rain-light': [high, P("M10 17l-1 3M15 17l-1 3", 'r')],
+        rain: [high, P("M9 17l-1 3M13 17l-1 3M17 17l-1 3", 'r')],
+        'rain-heavy': [high, P("M8 16l-1.6 5M11.5 16l-1.6 5M15 16l-1.6 5M18.5 16l-1.6 5", 'r')],
+        'freezing-rain': [high, P("M9 17l-1 3M12.5 17l-1 3", 'r'), flake(17, 19, 2.4, 'k')],
+        'snow-light': [high, flake(9.5, 19, 1.9, 'a'), flake(15.5, 19, 1.9, 'b')],
+        snow: [high, flake(7.5, 18.2, 1.6, 'a'), flake(12.5, 18.2, 1.6, 'b'), flake(17.5, 18.2, 1.6, 'c'), flake(10, 21.6, 1.3, 'd'), flake(15, 21.6, 1.3, 'e')],
+        'snow-heavy': [high, flake(6.5, 17.3, 1.4, 'a'), flake(10.5, 17.3, 1.4, 'b'), flake(14.5, 17.3, 1.4, 'c'), flake(18.5, 17.3, 1.4, 'd'), flake(8.5, 21.2, 1.4, 'e'), flake(12.5, 21.2, 1.4, 'f'), flake(16.5, 21.2, 1.4, 'g')],
+        'snow-grains': [high, dots([[8, 17], [11, 17], [14, 17], [17, 17], [9.5, 19.5], [12.5, 19.5], [15.5, 19.5], [11, 22], [14, 22]], 's', 1.8)],
+        showers: [showerTop(false), P("M10 17l-1 3M14 17l-1 3", 'r')],
+        'showers-night': [showerTop(true), P("M10 17l-1 3M14 17l-1 3", 'r')],
+        'showers-heavy': [showerTop(false), P("M8.5 16l-1.6 5M12 16l-1.6 5M15.5 16l-1.6 5", 'r')],
+        'showers-heavy-night': [showerTop(true), P("M8.5 16l-1.6 5M12 16l-1.6 5M15.5 16l-1.6 5", 'r')],
+        'snow-showers': [showerTop(false), flake(9.5, 19.3, 1.7, 'a'), flake(15, 19.3, 1.7, 'b')],
+        'snow-showers-night': [showerTop(true), flake(9.5, 19.3, 1.7, 'a'), flake(15, 19.3, 1.7, 'b')],
+        'snow-showers-heavy': [showerTop(false), flake(7.5, 18.6, 1.5, 'a'), flake(12.2, 18.6, 1.5, 'b'), flake(16.9, 18.6, 1.5, 'c'), flake(9.8, 22, 1.3, 'd'), flake(14.6, 22, 1.3, 'e')],
+        'snow-showers-heavy-night': [showerTop(true), flake(7.5, 18.6, 1.5, 'a'), flake(12.2, 18.6, 1.5, 'b'), flake(16.9, 18.6, 1.5, 'c'), flake(9.8, 22, 1.3, 'd'), flake(14.6, 22, 1.3, 'e')],
+        storm: [high, bolt],
+        'storm-hail': [high, bolt, hail([[7.5, 18.5], [17, 18.5]], 'h')],
+        'storm-hail-heavy': [high, bolt, hail([[7, 17.5], [17.5, 17.5], [8.5, 21], [16, 21]], 'h')],
     };
     return SP_JSX.jsx("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", "aria-hidden": "true", children: parts[kind] ?? parts.cloud });
 }
@@ -19676,6 +19740,7 @@ function wxDay(t, i) {
 const WX_COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 /** The page's sky: a tint for the weather now (warm sun, deep rain, a night blue…). */
 function wxSky(kind) {
+    kind = wxFamily(kind ?? 'cloud');
     return {
         sun: ['#f59e3b', '#1d3b6e'], partly: ['#e0a458', '#24406a'], 'partly-night': ['#3a4a8a', '#0b1230'], moon: ['#36408a', '#070b22'],
         cloud: ['#6b7a90', '#1c2330'], fog: ['#8a929c', '#20252c'], rain: ['#3d6aa8', '#0c1626'], snow: ['#9fc3e6', '#1a2a40'], storm: ['#6a4a9a', '#100a1e'],
