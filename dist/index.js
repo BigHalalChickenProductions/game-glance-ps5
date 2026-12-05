@@ -19753,7 +19753,7 @@ function wxSky(kind) {
         case 'partly': return glow('#e0a458 0%, #24406a 55%');
         case 'partly-night': return glow('#5a52a8 0%, #2c2a6a 28%, #120f34 55%');
         case 'cloud': return glow('#6b7a90 0%, #1c2330 55%');
-        case 'fog': return glow('#8fd1b4 0%, #8a929c 26%, #20252c 58%');
+        case 'fog': return glow('#93d6b8 0%, #8cc4ae 10%, #86ada1 21%, #7a948d 32%, #5c716c 43%, #3c4c49 54%, #24302e 66%, #141b1b 80%');
         case 'rain': return glow('#3d6aa8 0%, #0c1626 55%');
         case 'snow': return `radial-gradient(55% 45% at 8% 12%, rgba(178, 160, 255, .30), rgba(178, 160, 255, 0) 70%), radial-gradient(40% 35% at 45% 0%, rgba(140, 240, 230, .16), rgba(140, 240, 230, 0) 70%), ${glow('#f2f9ff 0%, #b8dcfa 14%, #6f9fd6 32%, #22375a 58%')}`;
         case 'storm': return glow('#6a4a9a 0%, #100a1e 55%');
