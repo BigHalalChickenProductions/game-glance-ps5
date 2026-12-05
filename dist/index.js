@@ -19568,6 +19568,36 @@ function WeatherIcon({ kind }) {
 function SearchIcon() {
     return SP_JSX.jsxs("svg", { viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinecap: "round", "aria-hidden": "true", children: [SP_JSX.jsx("circle", { cx: "10.5", cy: "10.5", r: "6" }), SP_JSX.jsx("path", { d: "M15 15l5 5" })] });
 }
+/**
+ * Full-screen pages of Shattered Home's own (Weather, Apps): Steam's top bar is taken out while they are open, not just
+ * hidden (hidden, it still took the controller's Down and a finger's scroll). Given back when the page closes.
+ */
+const STEAM_BAR_GONE = 'data-sh-bar-gone';
+function NoSteamTopBar() {
+    const [doc, setDoc] = SP_REACT.useState(null);
+    const marker = SP_REACT.useCallback((el) => { if (el) setDoc(el.ownerDocument); }, []);
+    SP_REACT.useEffect(() => {
+        if (!doc)
+            return;
+        const apply = () => {
+            try {
+                const bar = findTopBar(doc, doc.defaultView?.innerWidth ?? 0);
+                if (bar && !bar.hasAttribute(STEAM_BAR_GONE))
+                    bar.setAttribute(STEAM_BAR_GONE, '');
+            }
+            catch {
+                // leave it
+            }
+        };
+        apply();
+        const timer = setInterval(apply, 400); // Steam may draw its bar again
+        return () => {
+            clearInterval(timer);
+            doc.querySelectorAll(`[${STEAM_BAR_GONE}]`).forEach((el) => el.removeAttribute(STEAM_BAR_GONE));
+        };
+    }, [doc]);
+    return SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx("span", { ref: marker, style: { display: 'none' } }), SP_JSX.jsx("style", { children: `[${STEAM_BAR_GONE}] { display: none !important; }` })] });
+}
 // ---- The weather page (A on the weather in Home's top pill): now, the next 24 hours, 7 days and the details ----
 const WEATHER_ROUTE = '/shattered-home/weather';
 let weatherFull = null;
@@ -19692,7 +19722,7 @@ function WeatherPage() {
     }, []);
     const hoursRef = SP_REACT.useRef(null);
     if (!data)
-        return SP_JSX.jsxs("div", { className: "sh-wx", children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: 'radial-gradient(120% 90% at 80% 0%, #3a4a6a, #07090d 70%)' } }),
+        return SP_JSX.jsxs("div", { className: "sh-wx", children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}), SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: 'radial-gradient(120% 90% at 80% 0%, #3a4a6a, #07090d 70%)' } }),
                 SP_JSX.jsx(DFL.Focusable, { className: "sh-wx-scroll", children: SP_JSX.jsx("div", { className: "sh-wx-msg", children: error ? `Weather isn't available right now. ${error}` : 'Getting the weather\u2026' }) })] });
     const c = data.current;
     const twelve = data.fahrenheit;
@@ -19712,7 +19742,7 @@ function WeatherPage() {
     const uv = daily.uv_index_max?.[0];
     const uvWord = !Number.isFinite(uv) ? '' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
     const tile = (k, v, sub) => SP_JSX.jsxs("div", { className: "sh-wx-tile", children: [SP_JSX.jsx("div", { className: "sh-wx-tile-k", children: k }), SP_JSX.jsx("div", { className: "sh-wx-tile-v", children: v }), sub ? SP_JSX.jsx("div", { className: "sh-wx-tile-s", children: sub }) : null] }, k);
-    return SP_JSX.jsxs("div", { className: "sh-wx", children: [SP_JSX.jsx("style", { children: WEATHER_CSS }),
+    return SP_JSX.jsxs("div", { className: "sh-wx", children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
             SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: `radial-gradient(110% 85% at 85% 0%, ${glow} 0%, ${deep} 55%, #07090d 100%)` } }),
             SP_JSX.jsx("div", { className: "sh-wx-veil" }),
             SP_JSX.jsx("div", { className: "sh-wx-bigicon", children: SP_JSX.jsx(WeatherIcon, { kind: kindNow.kind }) }),
@@ -19732,6 +19762,12 @@ function WeatherPage() {
                             ] }),
                         SP_JSX.jsx(WeatherCard, { title: "Next 24 hours", first: true, onButtonDown: (evt) => {
                                 const b = Number(evt?.detail?.button);
+                                if (b === 9) { // Up: the top of the page
+                                    evt.preventDefault?.();
+                                    evt.stopPropagation?.();
+                                    evt.currentTarget?.closest?.('.sh-wx-scroll')?.scrollTo?.({ top: 0, behavior: 'smooth' });
+                                    return;
+                                }
                                 if ((b === 11 || b === 12) && hoursRef.current) { // Left/Right move through the hours
                                     evt.preventDefault?.();
                                     evt.stopPropagation?.();
@@ -21837,7 +21873,7 @@ function AppsPage() {
             SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, onFocus: () => scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }), onActivate: () => openAddWebApp(chosen?.id ?? null), onClick: () => openAddWebApp(chosen?.id ?? null), onOKActionDescription: 'Add web app', children: "+ Add web app" }),
             SP_JSX.jsx(DFL.Focusable, { className: "sh-apps-pick", focusClassName: "sh-pick-focus", noFocusRing: true, preferredFocus: apps.length === 0, onFocus: () => scrollRef.current?.scrollTo({ top: 0, left: 0, behavior: 'smooth' }), onActivate: pick, onClick: pick, onOKActionDescription: 'Choose collection', children: SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsx(AppsIcon, {}), chosen ? chosen.name : 'Choose a collection'] }) }),
         ] });
-    return SP_JSX.jsxs("div", { className: "sh-apps", children: [SP_JSX.jsx("style", { children: APPS_CSS }),
+    return SP_JSX.jsxs("div", { className: "sh-apps", children: [SP_JSX.jsx("style", { children: APPS_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
             SP_JSX.jsx("div", { className: `sh-apps-bg${art?.url ? ' on' : ''}`, style: art?.url ? { backgroundImage: `url("${art.url}")` } : undefined }),
             SP_JSX.jsx("div", { className: "sh-apps-veil" }),
             SP_JSX.jsx("div", { className: "sh-apps-scroll", ref: scrollRef, onScroll: (e) => { if (e.currentTarget.scrollLeft) e.currentTarget.scrollLeft = 0; }, children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
