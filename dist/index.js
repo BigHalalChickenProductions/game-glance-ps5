@@ -19694,9 +19694,9 @@ const WEATHER_CSS = `
 .sh-wx-msg { margin: 26vh auto 0; text-align: center; font-size: 20px; opacity: .85; max-width: 640px; line-height: 1.5; }
 .sh-wx-foot { margin-top: 22px; font-size: 12px; opacity: .45; text-align: center; }
 `;
-function WeatherCard({ title, children, onButtonDown, first }) {
+function WeatherCard({ title, children, onButtonDown, first, on = false }) {
     const ref = SP_REACT.useRef(null);
-    return SP_JSX.jsxs(DFL.Focusable, { className: "sh-wx-card", focusClassName: "sh-wx-focus", noFocusRing: true, preferredFocus: first, ref, onButtonDown, onFocus: () => {
+    return SP_JSX.jsxs(DFL.Focusable, { className: `sh-wx-card${on ? ' sh-wx-focus' : ''}`, noFocusRing: true, preferredFocus: first, ref, onButtonDown, onFocus: () => {
             const el = ref.current;
             const box = el?.closest?.('.sh-wx-scroll');
             if (!el || !box)
@@ -19722,32 +19722,72 @@ function WeatherPage() {
     }, []);
     const hoursRef = SP_REACT.useRef(null);
     const pageRef = SP_REACT.useRef(null);
-    /** Up/Down (d-pad or left stick) between the cards, done here: Steam's own movement did not reach them. */
-    const cardStep = (dir) => {
-        const cards = [...(pageRef.current?.querySelectorAll?.('.sh-wx-card') ?? [])];
-        if (!cards.length)
-            return false;
-        const doc = cards[0].ownerDocument;
-        const at = cards.findIndex((c) => c.classList.contains('sh-wx-focus') || c === doc.activeElement || c.contains(doc.activeElement));
-        const next = cards[at < 0 ? 0 : Math.max(0, Math.min(cards.length - 1, at + dir))];
-        if (next && (at < 0 || next !== cards[at]))
-            focusElement(next, 'a weather card');
-        else if (dir < 0)
-            pageRef.current?.querySelector?.('.sh-wx-scroll')?.scrollTo?.({ top: 0, behavior: 'smooth' });
-        return true;
-    };
-    // The page takes the controller as it opens (the first card), once the forecast is in.
-    SP_REACT.useEffect(() => {
-        if (!data)
+    /**
+     * The controller, read directly (as the game sheet does): Steam never put its focus on this page's cards, so it
+     * answered the stick with its dead-end sound. While the page is open, Up/Down move the highlight between the cards
+     * (the page scrolls to it) and Left/Right go through the hours; Steam's main menu and B are left to Steam.
+     */
+    const [card, setCard] = SP_REACT.useState(0);
+    const cardRef = SP_REACT.useRef(0);
+    cardRef.current = card;
+    const [pageDoc, setPageDoc] = SP_REACT.useState(null);
+    const menuShown = useMenuOpen(pageDoc);
+    const menuRef = SP_REACT.useRef(false);
+    menuRef.current = menuShown;
+    const showCard = (index) => {
+        const root = pageRef.current;
+        const cards = [...(root?.querySelectorAll?.('.sh-wx-card') ?? [])];
+        const box = root?.querySelector?.('.sh-wx-scroll');
+        const el = cards[index];
+        if (!el || !box)
             return;
-        const timer = setTimeout(() => {
-            const first = pageRef.current?.querySelector?.('.sh-wx-card');
-            const doc = first?.ownerDocument;
-            if (first && !pageRef.current.contains(doc?.activeElement))
-                focusElement(first, 'a weather card');
-        }, 150);
-        return () => clearTimeout(timer);
-    }, [!!data]);
+        const go = () => {
+            const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+            const top = index === 0 ? 0 : box.scrollTop + (r.top + r.height / 2) - (b.top + b.height * 0.55);
+            box.scrollTo({ top: Math.max(0, Math.min(top, box.scrollHeight - box.clientHeight)), behavior: 'smooth' });
+        };
+        go();
+        setTimeout(go, 160);
+    };
+    SP_REACT.useEffect(() => {
+        const win = pageDoc?.defaultView;
+        if (!win || !data)
+            return;
+        const onButton = (e) => {
+            try {
+                const button = Number(e.detail?.button);
+                if (menuRef.current || !(button >= 9 && button <= 12))
+                    return;
+                const root = pageRef.current;
+                if (!root?.isConnected)
+                    return;
+                e.preventDefault?.();
+                e.stopPropagation?.();
+                e.stopImmediatePropagation?.();
+                const count = root.querySelectorAll('.sh-wx-card').length;
+                const now = cardRef.current;
+                if (button === 9 || button === 10) {
+                    const next = Math.max(0, Math.min(count - 1, now + (button === 10 ? 1 : -1)));
+                    if (next !== now) {
+                        setCard(next);
+                        showCard(next);
+                        playNavSound('BasicNav');
+                    }
+                    else if (button === 9)
+                        root.querySelector('.sh-wx-scroll')?.scrollTo?.({ top: 0, behavior: 'smooth' });
+                }
+                else if (now === 0 && hoursRef.current) {
+                    hoursRef.current.scrollBy({ left: (button === 12 ? 1 : -1) * 88 * 4, behavior: 'smooth' });
+                    playNavSound('BasicNav');
+                }
+            }
+            catch {
+                // leave the press to Steam
+            }
+        };
+        win.addEventListener('vgp_onbuttondown', onButton, true);
+        return () => win.removeEventListener('vgp_onbuttondown', onButton, true);
+    }, [pageDoc, !!data]);
     if (!data)
         return SP_JSX.jsxs("div", { className: "sh-wx", children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}), SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: 'radial-gradient(120% 90% at 80% 0%, #3a4a6a, #07090d 70%)' } }),
                 SP_JSX.jsx(DFL.Focusable, { className: "sh-wx-scroll", children: SP_JSX.jsx("div", { className: "sh-wx-msg", children: error ? `Weather isn't available right now. ${error}` : 'Getting the weather\u2026' }) })] });
@@ -19769,18 +19809,11 @@ function WeatherPage() {
     const uv = daily.uv_index_max?.[0];
     const uvWord = !Number.isFinite(uv) ? '' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
     const tile = (k, v, sub) => SP_JSX.jsxs("div", { className: "sh-wx-tile", children: [SP_JSX.jsx("div", { className: "sh-wx-tile-k", children: k }), SP_JSX.jsx("div", { className: "sh-wx-tile-v", children: v }), sub ? SP_JSX.jsx("div", { className: "sh-wx-tile-s", children: sub }) : null] }, k);
-    return SP_JSX.jsxs("div", { className: "sh-wx", ref: pageRef, children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
+    return SP_JSX.jsxs("div", { className: "sh-wx", ref: (el) => { pageRef.current = el; if (el && el.ownerDocument !== pageDoc) setPageDoc(el.ownerDocument); }, children: [SP_JSX.jsx("style", { children: WEATHER_CSS }), SP_JSX.jsx(NoSteamTopBar, {}),
             SP_JSX.jsx("div", { className: "sh-wx-sky", style: { background: `radial-gradient(110% 85% at 85% 0%, ${glow} 0%, ${deep} 55%, #07090d 100%)` } }),
             SP_JSX.jsx("div", { className: "sh-wx-veil" }),
             SP_JSX.jsx("div", { className: "sh-wx-bigicon", children: SP_JSX.jsx(WeatherIcon, { kind: kindNow.kind }) }),
-            SP_JSX.jsx("div", { className: "sh-wx-scroll", children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", onButtonDown: (evt) => {
-                        const b = Number(evt?.detail?.button);
-                        if (b === 9 || b === 10) {
-                            evt.preventDefault?.();
-                            evt.stopPropagation?.();
-                            cardStep(b === 10 ? 1 : -1);
-                        }
-                    }, children: [
+            SP_JSX.jsx("div", { className: "sh-wx-scroll", children: SP_JSX.jsxs(DFL.Focusable, { "flow-children": "column", children: [
                         SP_JSX.jsxs("div", { className: "sh-wx-now", children: [
                                 SP_JSX.jsx("div", { className: "sh-wx-now-icon", children: SP_JSX.jsx(WeatherIcon, { kind: kindNow.kind }) }),
                                 SP_JSX.jsxs("div", { children: [
@@ -19794,26 +19827,13 @@ function WeatherPage() {
                                             ] }),
                                     ] }),
                             ] }),
-                        SP_JSX.jsx(WeatherCard, { title: "Next 24 hours", first: true, onButtonDown: (evt) => {
-                                const b = Number(evt?.detail?.button);
-                                if (b === 9 || b === 10) { // Up/Down: between the cards
-                                    evt.preventDefault?.();
-                                    evt.stopPropagation?.();
-                                    cardStep(b === 10 ? 1 : -1);
-                                    return;
-                                }
-                                if ((b === 11 || b === 12) && hoursRef.current) { // Left/Right move through the hours
-                                    evt.preventDefault?.();
-                                    evt.stopPropagation?.();
-                                    hoursRef.current.scrollBy({ left: (b === 12 ? 1 : -1) * 88 * 4, behavior: 'smooth' });
-                                }
-                            }, children: SP_JSX.jsx("div", { className: "sh-wx-hours", ref: hoursRef, children: hours.map((h, i) => SP_JSX.jsxs("div", { className: "sh-wx-hour", children: [
+                        SP_JSX.jsx(WeatherCard, { title: "Next 24 hours", first: true, on: card === 0, children: SP_JSX.jsx("div", { className: "sh-wx-hours", ref: hoursRef, children: hours.map((h, i) => SP_JSX.jsxs("div", { className: "sh-wx-hour", children: [
                                         SP_JSX.jsx("div", { className: "sh-wx-hour-t", children: i === 0 ? 'Now' : wxHour(h.t, twelve) }),
                                         SP_JSX.jsx("div", { className: "sh-wx-hour-i", children: SP_JSX.jsx(WeatherIcon, { kind: weatherKind(h.code, h.day).kind }) }),
                                         SP_JSX.jsx("div", { className: "sh-wx-hour-temp", children: `${round(h.temp)}${deg}` }),
                                         SP_JSX.jsx("div", { className: "sh-wx-rain", children: Number(h.rain) >= 10 ? `${h.rain}%` : '' }),
                                     ] }, h.t)) }) }),
-                        SP_JSX.jsx(WeatherCard, { title: "7-day forecast", children: days.map((d, i) => SP_JSX.jsxs("div", { className: "sh-wx-day", children: [
+                        SP_JSX.jsx(WeatherCard, { title: "7-day forecast", on: card === 1, children: days.map((d, i) => SP_JSX.jsxs("div", { className: "sh-wx-day", children: [
                                     SP_JSX.jsx("div", { className: "sh-wx-day-name", children: wxDay(d.t, i) }),
                                     SP_JSX.jsx("div", { className: "sh-wx-day-i", children: SP_JSX.jsx(WeatherIcon, { kind: weatherKind(d.code, true).kind }) }),
                                     SP_JSX.jsx("div", { className: "sh-wx-rain", children: Number(d.rain) >= 10 ? `${d.rain}%` : '' }),
@@ -19821,7 +19841,7 @@ function WeatherPage() {
                                     SP_JSX.jsx("div", { className: "sh-wx-bar", children: SP_JSX.jsx("i", { style: { left: `${((d.lo - weekLo) / span) * 100}%`, right: `${100 - ((d.hi - weekLo) / span) * 100}%` } }) }),
                                     SP_JSX.jsx("div", { className: "sh-wx-hi", children: `${round(d.hi)}${deg}` }),
                                 ] }, d.t)) }),
-                        SP_JSX.jsx(WeatherCard, { title: "Details", children: SP_JSX.jsxs("div", { className: "sh-wx-grid", children: [
+                        SP_JSX.jsx(WeatherCard, { title: "Details", on: card === 2, children: SP_JSX.jsxs("div", { className: "sh-wx-grid", children: [
                                     tile('Feels like', `${round(c.apparent_temperature)}${deg}`, Math.abs(c.apparent_temperature - c.temperature_2m) >= 3 ? (c.apparent_temperature < c.temperature_2m ? 'Wind makes it feel colder' : 'Humidity makes it feel warmer') : 'Close to the actual temperature'),
                                     tile('Humidity', `${round(c.relative_humidity_2m)}%`),
                                     tile('Wind', `${round(c.wind_speed_10m)} ${windUnit}`, Number.isFinite(c.wind_direction_10m) ? `From the ${WX_COMPASS[Math.round(c.wind_direction_10m / 45) % 8]}` : ''),
