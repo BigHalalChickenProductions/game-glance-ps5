@@ -19611,9 +19611,9 @@ async function fetchWeatherFull(force = false) {
     const f = FAHRENHEIT_COUNTRIES.has(place.country);
     const q = new URLSearchParams({
         latitude: place.lat.toFixed(3), longitude: place.lon.toFixed(3), timezone: 'auto', forecast_days: '7', forecast_hours: '25',
-        current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,precipitation,pressure_msl,cloud_cover',
-        hourly: 'temperature_2m,weather_code,precipitation_probability,is_day',
-        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max',
+        current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,pressure_msl,cloud_cover,dew_point_2m,visibility',
+        hourly: 'temperature_2m,apparent_temperature,weather_code,precipitation_probability,is_day,relative_humidity_2m,wind_speed_10m',
+        daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,sunrise,sunset,uv_index_max',
         temperature_unit: f ? 'fahrenheit' : 'celsius', wind_speed_unit: f ? 'mph' : 'kmh', precipitation_unit: f ? 'inch' : 'mm',
     });
     const d = await webJson(`https://api.open-meteo.com/v1/forecast?${q}`);
@@ -19692,11 +19692,35 @@ const WEATHER_CSS = `
 .sh-wx-tile-v { font-size: 26px; font-weight: 700; margin-top: 8px; font-variant-numeric: tabular-nums; }
 .sh-wx-tile-s { font-size: 13px; opacity: .65; margin-top: 4px; }
 .sh-wx-msg { margin: 26vh auto 0; text-align: center; font-size: 20px; opacity: .85; max-width: 640px; line-height: 1.5; }
-.sh-wx-foot { margin-top: 22px; font-size: 12px; opacity: .45; text-align: center; }
+.sh-wx-over { position: absolute; inset: 0; z-index: 5; background: rgba(5,7,10,.5); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; animation: sh-wx-in 220ms ease; }
+@keyframes sh-wx-in { from { opacity: 0; } to { opacity: 1; } }
+.sh-wx-panel { width: calc(100% - 96px); height: calc(100% - 96px); border-radius: 28px; background: rgba(12,16,22,.55); border: 1px solid rgba(255,255,255,.14);
+  backdrop-filter: blur(22px); box-shadow: 0 30px 80px -30px rgba(0,0,0,.95); display: flex; flex-direction: column; overflow: hidden; animation: sh-wx-up 260ms cubic-bezier(.2,.8,.2,1); }
+@keyframes sh-wx-up { from { transform: translateY(18px) scale(.985); } to { transform: none; } }
+.sh-wx-panel-head { display: flex; align-items: baseline; gap: 14px; padding: 24px 30px 14px; }
+.sh-wx-panel-title { font-size: 28px; font-weight: 800; }
+.sh-wx-panel-sub { font-size: 15px; opacity: .6; }
+.sh-wx-panel-body { flex: 1; overflow-y: auto; padding: 0 30px 28px; }
+.sh-wx-hrow { display: grid; grid-template-columns: 84px 40px 1fr 70px 110px 70px 80px 110px; align-items: center; gap: 10px; padding: 11px 6px; border-top: 1px solid rgba(255,255,255,.07); font-size: 16px; }
+.sh-wx-hrow:first-child { border-top: 0; }
+.sh-wx-hrow.head { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .5; padding-top: 0; }
+.sh-wx-hrow .t { font-weight: 700; } .sh-wx-hrow .i { font-size: 24px; } .sh-wx-hrow .i svg { display: block; }
+.sh-wx-hrow .big { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; } .sh-wx-hrow .dim { opacity: .7; font-variant-numeric: tabular-nums; }
+.sh-wx-hrow .blue { color: #8cc8ff; font-weight: 700; }
+.sh-wx-dcard { display: grid; grid-template-columns: 150px 50px minmax(0, 1fr) 110px 140px 90px 46px 180px; white-space: nowrap; align-items: center; gap: 12px; padding: 14px 16px; margin-top: 10px; border-radius: 18px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); }
+.sh-wx-dcard .n { font-size: 19px; font-weight: 800; } .sh-wx-dcard .n small { display: block; font-size: 13px; font-weight: 600; opacity: .55; margin-top: 2px; }
+.sh-wx-dcard .i { font-size: 34px; } .sh-wx-dcard .i svg { display: block; }
+.sh-wx-dcard .w { font-size: 16px; font-weight: 600; }
+.sh-wx-dcard .k { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .5; }
+.sh-wx-dcard .v { font-size: 17px; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.sh-wx-xgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.sh-wx-xgrid .sh-wx-tile { padding: 18px 20px; }
+.sh-wx-xgrid .sh-wx-tile-v { font-size: 34px; }
+.sh-wx-xgrid .sh-wx-tile-s { font-size: 14px; line-height: 1.4; margin-top: 8px; }
 `;
-function WeatherCard({ title, children, onButtonDown, first, on = false }) {
+function WeatherCard({ title, children, onButtonDown, first, on = false, onClick }) {
     const ref = SP_REACT.useRef(null);
-    return SP_JSX.jsxs(DFL.Focusable, { className: `sh-wx-card${on ? ' sh-wx-focus' : ''}`, noFocusRing: true, preferredFocus: first, ref, onButtonDown, onFocus: () => {
+    return SP_JSX.jsxs(DFL.Focusable, { className: `sh-wx-card${on ? ' sh-wx-focus' : ''}`, noFocusRing: true, preferredFocus: first, ref, onButtonDown, onClick, onFocus: () => {
             const el = ref.current;
             const box = el?.closest?.('.sh-wx-scroll');
             if (!el || !box)
@@ -19709,6 +19733,83 @@ function WeatherCard({ title, children, onButtonDown, first, on = false }) {
             go();
             setTimeout(go, 160);
         }, children: [SP_JSX.jsx("div", { className: "sh-wx-title", children: title }), children] });
+}
+/** One card opened full screen: every hour, every day, or every reading with what it means. */
+function WeatherExpanded({ which, data, bodyRef, onClose }) {
+    const c = data.current;
+    const daily = data.daily ?? {};
+    const hourly = data.hourly ?? {};
+    const twelve = data.fahrenheit;
+    const deg = '\u00b0';
+    const round = (v) => (Number.isFinite(v) ? Math.round(v) : '\u2013');
+    const windUnit = data.fahrenheit ? 'mph' : 'km/h';
+    const precipUnit = data.fahrenheit ? 'in' : 'mm';
+    let title = '', sub = '', body = null;
+    if (which === 0) {
+        title = 'Next 24 hours';
+        sub = data.place.city || '';
+        const rows = (hourly.time ?? []).slice(0, 25).map((t, i) => {
+            const k = weatherKind(hourly.weather_code?.[i], hourly.is_day?.[i] !== 0);
+            return SP_JSX.jsxs("div", { className: "sh-wx-hrow", children: [
+                    SP_JSX.jsx("div", { className: "t", children: i === 0 ? 'Now' : wxHour(t, twelve) }),
+                    SP_JSX.jsx("div", { className: "i", children: SP_JSX.jsx(WeatherIcon, { kind: k.kind }) }),
+                    SP_JSX.jsx("div", { children: k.words }),
+                    SP_JSX.jsx("div", { className: "big", children: `${round(hourly.temperature_2m?.[i])}${deg}` }),
+                    SP_JSX.jsx("div", { className: "dim", children: `feels ${round(hourly.apparent_temperature?.[i])}${deg}` }),
+                    SP_JSX.jsx("div", { className: "blue", children: `${round(hourly.precipitation_probability?.[i])}%` }),
+                    SP_JSX.jsx("div", { className: "dim", children: `${round(hourly.relative_humidity_2m?.[i])}%` }),
+                    SP_JSX.jsx("div", { className: "dim", children: `${round(hourly.wind_speed_10m?.[i])} ${windUnit}` }),
+                ] }, t);
+        });
+        body = SP_JSX.jsxs(SP_JSX.Fragment, { children: [SP_JSX.jsxs("div", { className: "sh-wx-hrow head", children: [SP_JSX.jsx("div", { children: "Time" }), SP_JSX.jsx("div", {}), SP_JSX.jsx("div", { children: "Conditions" }), SP_JSX.jsx("div", { children: "Temp" }), SP_JSX.jsx("div", { children: "Feels like" }), SP_JSX.jsx("div", { children: "Rain" }), SP_JSX.jsx("div", { children: "Humidity" }), SP_JSX.jsx("div", { children: "Wind" })] }), ...rows] });
+    }
+    else if (which === 1) {
+        title = '7-day forecast';
+        sub = data.place.city || '';
+        body = (daily.time ?? []).map((t, i) => {
+            const k = weatherKind(daily.weather_code?.[i], true);
+            const p = wxParts(t);
+            const date = p ? new Date(p.y, p.mo - 1, p.d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+            const cell = (key, v) => SP_JSX.jsxs("div", { children: [SP_JSX.jsx("div", { className: "k", children: key }), SP_JSX.jsx("div", { className: "v", children: v })] });
+            return SP_JSX.jsxs("div", { className: "sh-wx-dcard", children: [
+                    SP_JSX.jsxs("div", { className: "n", children: [i === 0 ? 'Today' : new Date(p.y, p.mo - 1, p.d).toLocaleDateString(undefined, { weekday: 'long' }), SP_JSX.jsx("small", { children: date })] }),
+                    SP_JSX.jsx("div", { className: "i", children: SP_JSX.jsx(WeatherIcon, { kind: k.kind }) }),
+                    SP_JSX.jsx("div", { className: "w", children: k.words }),
+                    cell('High / low', `${round(daily.temperature_2m_max?.[i])}${deg} / ${round(daily.temperature_2m_min?.[i])}${deg}`),
+                    cell('Rain', `${round(daily.precipitation_probability_max?.[i])}% \u00b7 ${Number.isFinite(daily.precipitation_sum?.[i]) ? daily.precipitation_sum[i] : 0} ${precipUnit}`),
+                    cell('Wind', `${round(daily.wind_speed_10m_max?.[i])} ${windUnit}`),
+                    cell('UV', `${round(daily.uv_index_max?.[i])}`),
+                    cell('Sun', `${wxHour(daily.sunrise?.[i], twelve, true)} \u2013 ${wxHour(daily.sunset?.[i], twelve, true)}`),
+                ] }, t);
+        });
+    }
+    else {
+        title = 'Details';
+        sub = `${data.place.city ? `${data.place.city} \u00b7 ` : ''}right now`;
+        const vis = Number(c.visibility);
+        const visText = Number.isFinite(vis) ? (data.fahrenheit ? `${Math.round((vis / 1609) * 10) / 10} mi` : `${Math.round(vis / 100) / 10} km`) : '\u2013';
+        const pressure = Number(c.pressure_msl);
+        const pressText = Number.isFinite(pressure) ? (data.fahrenheit ? `${(pressure * 0.02953).toFixed(2)} inHg` : `${Math.round(pressure)} hPa`) : '\u2013';
+        const uv = daily.uv_index_max?.[0];
+        const tile = (k, v, sub2) => SP_JSX.jsxs("div", { className: "sh-wx-tile", children: [SP_JSX.jsx("div", { className: "sh-wx-tile-k", children: k }), SP_JSX.jsx("div", { className: "sh-wx-tile-v", children: v }), SP_JSX.jsx("div", { className: "sh-wx-tile-s", children: sub2 })] }, k);
+        body = SP_JSX.jsxs("div", { className: "sh-wx-xgrid", children: [
+                tile('Temperature', `${round(c.temperature_2m)}${deg}`, `Feels like ${round(c.apparent_temperature)}${deg}. Today ${round(daily.temperature_2m_min?.[0])}${deg} to ${round(daily.temperature_2m_max?.[0])}${deg}.`),
+                tile('Humidity', `${round(c.relative_humidity_2m)}%`, 'How much water vapour is in the air compared with the most it could hold.'),
+                tile('Dew point', `${round(c.dew_point_2m)}${deg}`, 'The temperature at which dew forms. The higher it is, the muggier it feels.'),
+                tile('Wind', `${round(c.wind_speed_10m)} ${windUnit}`, `${Number.isFinite(c.wind_direction_10m) ? `From the ${WX_COMPASS[Math.round(c.wind_direction_10m / 45) % 8]}. ` : ''}Gusts up to ${round(c.wind_gusts_10m)} ${windUnit}.`),
+                tile('UV index', Number.isFinite(uv) ? String(Math.round(uv)) : '\u2013', !Number.isFinite(uv) ? '' : uv < 3 ? 'Low: no protection needed.' : uv < 6 ? 'Moderate: sunscreen if you are out a while.' : uv < 8 ? 'High: cover up around midday.' : 'Very high: avoid the midday sun.'),
+                tile('Precipitation', `${Number.isFinite(c.precipitation) ? c.precipitation : 0} ${precipUnit}`, `Falling in the last hour. ${round(daily.precipitation_probability_max?.[0])}% chance today, ${Number.isFinite(daily.precipitation_sum?.[0]) ? daily.precipitation_sum[0] : 0} ${precipUnit} in all.`),
+                tile('Visibility', visText, 'How far you can see clearly.'),
+                tile('Pressure', pressText, 'Air pressure at sea level. Falling pressure often means weather on the way.'),
+                tile('Cloud cover', `${round(c.cloud_cover)}%`, 'How much of the sky is covered by cloud.'),
+                tile('Sunrise', wxHour(daily.sunrise?.[0], twelve, true), 'First light today.'),
+                tile('Sunset', wxHour(daily.sunset?.[0], twelve, true), 'Last light today.'),
+            ] });
+    }
+    return SP_JSX.jsx("div", { className: "sh-wx-over", onClick: (e) => { if (e.target === e.currentTarget) onClose?.(); }, children: SP_JSX.jsxs("div", { className: "sh-wx-panel", children: [
+                SP_JSX.jsxs("div", { className: "sh-wx-panel-head", children: [SP_JSX.jsx("div", { className: "sh-wx-panel-title", children: title }), SP_JSX.jsx("div", { className: "sh-wx-panel-sub", children: sub })] }),
+                SP_JSX.jsx("div", { className: "sh-wx-panel-body", ref: bodyRef, children: body }),
+            ] }) });
 }
 function WeatherPage() {
     const [data, setData] = SP_REACT.useState(weatherFull);
@@ -19730,6 +19831,12 @@ function WeatherPage() {
     const [card, setCard] = SP_REACT.useState(0);
     const cardRef = SP_REACT.useRef(0);
     cardRef.current = card;
+    // A opens the highlighted card full screen; B (or A again) closes it. Both taken here: A reached Steam's focus,
+    // which was still on Home's Search button.
+    const [expanded, setExpanded] = SP_REACT.useState(null);
+    const expandedRef = SP_REACT.useRef(null);
+    expandedRef.current = expanded;
+    const expandedBody = SP_REACT.useRef(null);
     const [pageDoc, setPageDoc] = SP_REACT.useState(null);
     const menuShown = useMenuOpen(pageDoc);
     const menuRef = SP_REACT.useRef(false);
@@ -19756,7 +19863,8 @@ function WeatherPage() {
         const onButton = (e) => {
             try {
                 const button = Number(e.detail?.button);
-                if (menuRef.current || !(button >= 9 && button <= 12))
+                const open = expandedRef.current;
+                if (menuRef.current || !((button >= 9 && button <= 12) || button === 1 || (button === 2 && open !== null)))
                     return;
                 const root = pageRef.current;
                 if (!root?.isConnected)
@@ -19764,8 +19872,24 @@ function WeatherPage() {
                 e.preventDefault?.();
                 e.stopPropagation?.();
                 e.stopImmediatePropagation?.();
+                if (e.detail?.is_repeat && (button === 1 || button === 2))
+                    return;
                 const count = root.querySelectorAll('.sh-wx-card').length;
                 const now = cardRef.current;
+                if (open !== null) { // the expanded view: Up/Down scroll it, A or B close it
+                    if (button === 1 || button === 2) {
+                        setExpanded(null);
+                        playNavSound('ToastMisc');
+                    }
+                    else if (button === 9 || button === 10)
+                        expandedBody.current?.scrollBy?.({ top: (button === 10 ? 1 : -1) * 180, behavior: 'smooth' });
+                    return;
+                }
+                if (button === 1) {
+                    setExpanded(now);
+                    playNavSound('PagedNavigation');
+                    return;
+                }
                 if (button === 9 || button === 10) {
                     const next = Math.max(0, Math.min(count - 1, now + (button === 10 ? 1 : -1)));
                     if (next !== now) {
@@ -19827,13 +19951,13 @@ function WeatherPage() {
                                             ] }),
                                     ] }),
                             ] }),
-                        SP_JSX.jsx(WeatherCard, { title: "Next 24 hours", first: true, on: card === 0, children: SP_JSX.jsx("div", { className: "sh-wx-hours", ref: hoursRef, children: hours.map((h, i) => SP_JSX.jsxs("div", { className: "sh-wx-hour", children: [
+                        SP_JSX.jsx(WeatherCard, { title: "Next 24 hours", first: true, on: card === 0, onClick: () => setExpanded(0), children: SP_JSX.jsx("div", { className: "sh-wx-hours", ref: hoursRef, children: hours.map((h, i) => SP_JSX.jsxs("div", { className: "sh-wx-hour", children: [
                                         SP_JSX.jsx("div", { className: "sh-wx-hour-t", children: i === 0 ? 'Now' : wxHour(h.t, twelve) }),
                                         SP_JSX.jsx("div", { className: "sh-wx-hour-i", children: SP_JSX.jsx(WeatherIcon, { kind: weatherKind(h.code, h.day).kind }) }),
                                         SP_JSX.jsx("div", { className: "sh-wx-hour-temp", children: `${round(h.temp)}${deg}` }),
                                         SP_JSX.jsx("div", { className: "sh-wx-rain", children: Number(h.rain) >= 10 ? `${h.rain}%` : '' }),
                                     ] }, h.t)) }) }),
-                        SP_JSX.jsx(WeatherCard, { title: "7-day forecast", on: card === 1, children: days.map((d, i) => SP_JSX.jsxs("div", { className: "sh-wx-day", children: [
+                        SP_JSX.jsx(WeatherCard, { title: "7-day forecast", on: card === 1, onClick: () => setExpanded(1), children: days.map((d, i) => SP_JSX.jsxs("div", { className: "sh-wx-day", children: [
                                     SP_JSX.jsx("div", { className: "sh-wx-day-name", children: wxDay(d.t, i) }),
                                     SP_JSX.jsx("div", { className: "sh-wx-day-i", children: SP_JSX.jsx(WeatherIcon, { kind: weatherKind(d.code, true).kind }) }),
                                     SP_JSX.jsx("div", { className: "sh-wx-rain", children: Number(d.rain) >= 10 ? `${d.rain}%` : '' }),
@@ -19841,7 +19965,7 @@ function WeatherPage() {
                                     SP_JSX.jsx("div", { className: "sh-wx-bar", children: SP_JSX.jsx("i", { style: { left: `${((d.lo - weekLo) / span) * 100}%`, right: `${100 - ((d.hi - weekLo) / span) * 100}%` } }) }),
                                     SP_JSX.jsx("div", { className: "sh-wx-hi", children: `${round(d.hi)}${deg}` }),
                                 ] }, d.t)) }),
-                        SP_JSX.jsx(WeatherCard, { title: "Details", on: card === 2, children: SP_JSX.jsxs("div", { className: "sh-wx-grid", children: [
+                        SP_JSX.jsx(WeatherCard, { title: "Details", on: card === 2, onClick: () => setExpanded(2), children: SP_JSX.jsxs("div", { className: "sh-wx-grid", children: [
                                     tile('Feels like', `${round(c.apparent_temperature)}${deg}`, Math.abs(c.apparent_temperature - c.temperature_2m) >= 3 ? (c.apparent_temperature < c.temperature_2m ? 'Wind makes it feel colder' : 'Humidity makes it feel warmer') : 'Close to the actual temperature'),
                                     tile('Humidity', `${round(c.relative_humidity_2m)}%`),
                                     tile('Wind', `${round(c.wind_speed_10m)} ${windUnit}`, Number.isFinite(c.wind_direction_10m) ? `From the ${WX_COMPASS[Math.round(c.wind_direction_10m / 45) % 8]}` : ''),
@@ -19851,8 +19975,8 @@ function WeatherPage() {
                                     tile('Sunrise', wxHour(daily.sunrise?.[0], twelve, true)),
                                     tile('Sunset', wxHour(daily.sunset?.[0], twelve, true)),
                                 ] }) }),
-                        SP_JSX.jsx("div", { className: "sh-wx-foot", children: "Weather from Open-Meteo, for where your internet connection is. B to go back." }),
                     ] }) }),
+            expanded !== null && SP_JSX.jsx(WeatherExpanded, { which: expanded, data, bodyRef: expandedBody, onClose: () => setExpanded(null) }),
         ] });
 }
 function showWeatherCard(w) {
