@@ -19743,7 +19743,7 @@ function wxSky(kind) {
     kind = wxFamily(kind ?? 'cloud');
     return {
         sun: ['#f59e3b', '#1d3b6e'], partly: ['#e0a458', '#24406a'], 'partly-night': ['#3a4a8a', '#0b1230'], moon: ['#36408a', '#070b22'],
-        cloud: ['#6b7a90', '#1c2330'], fog: ['#8a929c', '#20252c'], rain: ['#3d6aa8', '#0c1626'], snow: ['#9fc3e6', '#1a2a40'], storm: ['#6a4a9a', '#100a1e'],
+        cloud: ['#6b7a90', '#1c2330'], fog: ['#8fd1b4', '#20252c'], rain: ['#3d6aa8', '#0c1626'], snow: ['#9fc3e6', '#1a2a40'], storm: ['#6a4a9a', '#100a1e'],
     }[kind] ?? ['#4a5a78', '#101622'];
 }
 const WEATHER_CSS = `
