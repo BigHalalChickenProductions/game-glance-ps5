@@ -10182,6 +10182,10 @@ let memory = null;
 let leftAt = null;
 /** Records what Home shows now (a partial update). */
 function noteHome(patch) {
+    // Once Home is being left for a page, where it was is kept as it was at the press: while Home goes, Steam's focus
+    // can pass through the feed's tabs below, and noting that brought the way back up with the news sheet raised.
+    if (leftAt !== null && Date.now() - leftAt < 15000)
+        return;
     memory = { ...(memory ?? DEFAULT_MEMORY), ...patch };
 }
 /** Home is being left for a page Steam's B returns from: the next mount may restore. No-op before anything was noted. */
